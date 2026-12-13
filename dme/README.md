@@ -25,6 +25,8 @@ Fonctions gérées par le MS43 : papillon motorisé (EML/EDK), débitmètre à f
 | `index.html` | Simulateur interactif (banc moteur virtuel), à ouvrir dans un navigateur |
 | `tools/xdf.py` | Lecteur d'XDF TunerPro : lit tables et constantes directement dans un binaire |
 | `data/tables_430056.json` | Toutes les tables utilisées par le simulateur, extraites du binaire 430056 |
+| `data/MS430056_Logger_EWSSignatur_CHK5off_Partial.bin` | Bloc de calibration de 64 Ko (0x70000–0x7FFFF) du MS43 étudié — fichier **déjà modifié** (patch de logging, signature EWS, contrôle des checksums désactivé), ne pas flasher tel quel |
+| `data/MS430056_64kb_Final_Eng.xdf` | Définition TunerPro pour le 430056 (auteur : Daniel_F., communauté MS4X, ms4x.net) |
 
 ## Le simulateur
 
@@ -48,10 +50,11 @@ Réglages : régime (imposé, comme sur un banc), pédale, température d'air, t
 Le simulateur ne dépend plus de captures d'écran : `tools/xdf.py` lit l'XDF TunerPro (`MS430056_64kb_Final_Eng.xdf`) et le bloc de calibration de 64 Ko (`..._Partial.bin`), applique les équations de conversion (évaluation sûre, sans `eval`) et suit les axes liés.
 
 ```bash
+cd dme
 # lister les noms contenant un texte
-python3 tools/xdf.py MS430056_64kb_Final_Eng.xdf MS430056_..._Partial.bin --find cam_sp
+python3 tools/xdf.py data/MS430056_64kb_Final_Eng.xdf data/MS430056_Logger_EWSSignatur_CHK5off_Partial.bin --find cam_sp
 # afficher une table ou une constante
-python3 tools/xdf.py MS430056_64kb_Final_Eng.xdf MS430056_..._Partial.bin ip_ti_fl__n
+python3 tools/xdf.py data/MS430056_64kb_Final_Eng.xdf data/MS430056_Logger_EWSSignatur_CHK5off_Partial.bin ip_ti_fl__n
 ```
 
 Depuis Python : `XDF(xdf, bin).table(nom)` renvoie `{x, y, z, unit, addr, desc}`, `XDF(...).const(nom)` la valeur d'une constante.
