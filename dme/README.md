@@ -51,6 +51,7 @@ Modèle pédagogique : la structure et la physique sont justes ; les valeurs son
 |---|---|---|---|
 | `ip_iga_ron_98_pl_ivvt__n__maf` | Avance de base, carburant 98 | 20 régimes (320–6500 tr/min) × 16 charges (50–700 mg d'air/cylindre) | De −9,8° (ralenti, pleine charge) à 35,6° (haut régime, faible charge) |
 | `ip_iga_ron_91_pl_ivvt__n__maf` | Avance de base, carburant 91 | Mêmes axes | Jusqu'à ≈ 11° de moins à forte charge (3000 tr/min, 500 mg : 12,4° contre 23,6°) |
+| `id_maf_tab` | Calibration du débitmètre : signal brut → débit d'air | 256 valeurs (code 0–255) | 0 à 1024 kg/h, courbe progressive ; ≈ 540 kg/h (code ≈ 213) à pleine charge 6000 tr/min |
 | `id_iga_dec_knk_1__n` | Retrait d'avance par cliquetis | 6 régimes (992–4512 tr/min) | 3,4° sous 1000 tr/min, puis 3,0° |
 
 La table 98 a été vérifiée case par case contre un copier-coller TunerPro ; la 91 et la courbe de cliquetis ont été relevées sur capture d'écran.
@@ -86,7 +87,7 @@ Même forme (maximum vers 2000–2500 tr/min à forte charge), la 98 plus négat
 | Retrait maximum | 12° | constante `c_iga_…knk…` |
 | Vitesse de l'adaptation octane | −4 % par cliquetis, +2 %/s | `ip_iga_aj_ron_91/98__n__maf` et constantes associées |
 | Consignes VANOS admission / échappement | formules | tables `cam` / `vanos` |
-| Débitmètre, injecteurs | ≈ 220 cm³/min, 0,75 ms à 14 V | `id_maf_tab`, constantes injecteurs |
+| Injecteurs ; tension du débitmètre (code ÷ 255 × 5 V, supposé) | ≈ 220 cm³/min, 0,75 ms à 14 V | constantes injecteurs |
 | Lambda de consigne, enrichissement à froid | λ 0,88 pleine charge, +45 % à 0 °C | tables `lam` |
 | Pédale → papillon → pression, remplissage | formules | tables `pvs`, `tps` |
 | Limite de cliquetis, couple, frottements | modèle simplifié | propriété du moteur, pas dans le calculateur |
@@ -101,7 +102,7 @@ Même forme (maximum vers 2000–2500 tr/min à forte charge), la 98 plus négat
 ## Feuille de route
 
 - [x] Simulateur des stratégies de base
-- [x] Cartographies d'avance 98 / 91 et retrait par cliquetis réels intégrés
+- [x] Cartographies d'avance 98 / 91, retrait par cliquetis et calibration du débitmètre réels intégrés
 - [ ] Relever le reste (récupération cliquetis, VANOS, injecteurs, lambda) et l'injecter dans le simulateur
 - [ ] Identifier le rôle de `ip_iga_aj_ron_91/98`
 - [ ] Désassembler les routines clés (calcul de charge, cliquetis, VANOS) – IDA avec `c166.cfg` MS43, ou Ghidra + module C166

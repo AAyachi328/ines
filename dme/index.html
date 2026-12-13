@@ -142,6 +142,7 @@ canvas{display:block;width:100%}
 <tbody>
 <tr><td><code>ip_iga_ron_98_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 98</td><td>20 régimes (320–6500 tr/min) × 16 charges (50–700 mg d'air/cylindre)</td><td>De −9,8° (ralenti, pleine charge) à 35,6° (haut régime, faible charge)</td></tr>
 <tr><td><code>ip_iga_ron_91_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 91</td><td>Mêmes axes</td><td>Jusqu'à environ 11° de moins à forte charge (ex. 3000 tr/min, 500 mg : 12,4° contre 23,6°)</td></tr>
+<tr><td><code>id_maf_tab</code></td><td>Calibration du débitmètre : signal brut → débit d'air</td><td>256 valeurs (code 0–255)</td><td>0 à 1024 kg/h, courbe progressive ; ≈ 540 kg/h (code ≈ 207) à pleine charge 6000 tr/min</td></tr>
 <tr><td><code>id_iga_dec_knk_1__n</code></td><td>Retrait d'avance par cliquetis</td><td>6 régimes (992–4512 tr/min)</td><td>3,4° sous 1000 tr/min, puis 3,0°</td></tr>
 </tbody></table></div>
 <p>La table 98 a été vérifiée case par case contre un copier-coller TunerPro. La 91 et la courbe de cliquetis ont été relevées sur capture d'écran.</p>
@@ -163,7 +164,7 @@ canvas{display:block;width:100%}
 <tr><td>Retrait maximum</td><td class="est">12°</td><td>constante <code>c_iga_…knk…</code></td></tr>
 <tr><td>Vitesse de l'adaptation octane</td><td class="est">−4 % par cliquetis, +2 %/s</td><td><code>ip_iga_aj_ron_91/98__n__maf</code> et constantes associées</td></tr>
 <tr><td>Consignes VANOS admission / échappement</td><td class="est">formules</td><td>tables contenant <code>cam</code> / <code>vanos</code></td></tr>
-<tr><td>Débitmètre, injecteurs (débit, temps mort)</td><td class="est">≈ 220 cm³/min, 0,75 ms à 14 V</td><td><code>id_maf_tab</code>, constantes injecteurs</td></tr>
+<tr><td>Injecteurs (débit, temps mort) ; tension du débitmètre (code ÷ 255 × 5 V, supposé)</td><td class="est">≈ 220 cm³/min, 0,75 ms à 14 V</td><td>constantes injecteurs</td></tr>
 <tr><td>Lambda de consigne, enrichissement à froid</td><td class="est">λ 0,88 à pleine charge, +45 % à 0 °C</td><td>tables <code>lam</code></td></tr>
 <tr><td>Pédale → papillon → pression collecteur, remplissage</td><td class="est">formules</td><td>tables pédale / papillon (<code>pvs</code>, <code>tps</code>)</td></tr>
 <tr><td>Limite de cliquetis, couple, frottements</td><td class="est">modèle physique simplifié</td><td>pas dans le calculateur (propriété du moteur)</td></tr>
@@ -264,6 +265,9 @@ const IGN91=[
 const idx=(ax,v)=>{v=clamp(v,ax[0],ax[ax.length-1]);let i=0;while(i<ax.length-2&&v>ax[i+1])i++;return[i,(v-ax[i])/(ax[i+1]-ax[i])]};
 const lut=(T,r,mg)=>{const[i,a]=idx(IGN_N,r),[j,b]=idx(IGN_M,mg);return T[i][j]*(1-a)*(1-b)+T[i+1][j]*a*(1-b)+T[i][j+1]*(1-a)*b+T[i+1][j+1]*a*b};
 const advMap=(r,mg)=>lut(IGN,r,mg),adv91=(r,mg)=>lut(IGN91,r,mg);
+// id_maf_tab : calibration réelle du débitmètre 430056 (code 0–255 → kg/h)
+const MAFT=[0,0,0,0,1.78,2.23,2.69,3.14,3.58,4.03,4.48,4.92,5.38,5.81,6.28,6.72,7.25,7.55,7.86,8.17,8.48,8.81,9.14,9.47,9.81,10.17,10.53,10.89,11.27,11.66,12.05,12.45,12.88,13.3,13.73,14.19,14.64,15.09,15.58,16.06,16.56,17.06,17.58,18.11,18.64,19.19,19.75,20.31,20.91,21.5,22.09,22.72,23.34,24,24.66,25.33,26.02,26.73,27.45,28.2,28.95,29.73,30.53,31.34,32.19,33.05,33.94,34.84,35.77,36.72,37.69,38.69,39.69,40.72,41.77,42.83,43.91,44.98,46.09,47.2,48.33,49.47,50.61,51.77,52.92,54.09,55.28,56.47,57.67,58.89,60.12,61.38,62.64,63.92,65.22,66.53,67.88,69.23,70.62,72.03,73.45,74.92,76.41,77.92,79.47,81.05,82.64,84.28,85.97,87.67,89.42,91.2,93.03,94.89,96.78,98.7,100.67,102.67,104.7,106.78,108.88,111.03,113.2,115.42,117.67,119.95,122.28,124.64,127.03,129.47,131.94,134.45,137,139.58,142.2,144.86,147.56,150.3,153.08,155.89,158.75,161.66,164.59,167.56,170.58,173.64,176.75,179.89,183.09,186.33,189.62,192.95,196.34,199.77,203.25,206.78,210.36,213.98,217.67,221.41,225.19,229.03,232.92,236.88,240.89,244.95,249.09,253.28,257.52,261.83,266.2,270.64,275.14,279.72,284.34,289.05,293.83,298.67,303.59,308.58,313.66,318.8,324.03,329.34,334.73,340.2,345.78,351.44,357.16,363.02,368.95,374.98,381.12,387.38,393.72,400.17,406.75,413.42,420.23,427.16,434.2,441.38,448.67,456.11,463.69,471.39,479.27,487.28,495.45,503.78,512.28,520.95,529.8,538.83,548.06,557.47,567.09,576.92,586.95,597.22,607.7,618.39,629.25,640.28,651.47,662.78,674.2,685.73,697.34,709.02,720.75,732.52,744.31,756.09,767.89,779.69,791.48,803.3,815.12,826.97,838.86,850.77,862.72,874.72,886.78,898.88,911.05,923.3,935.61,948,960.48,973.06,985.73,998.53,1011.42,1023.98];
+const mafCode=kgh=>{if(kgh<=MAFT[4])return 4*kgh/MAFT[4];let i=4;while(i<254&&MAFT[i+1]<kgh)i++;return clamp(i+(kgh-MAFT[i])/(MAFT[i+1]-MAFT[i]),0,255)};
 // id_iga_dec_knk_1__n : retrait d'avance par cliquetis selon le régime (réel 430056)
 const KD_N=[992,1504,2048,2752,3488,4512],KD_V=[3.4,3.0,3.0,3.0,3.0,3.0];
 const knkDec=r=>{const[i,a]=idx(KD_N,r);return KD_V[i]*(1-a)+KD_V[i+1]*a};
@@ -401,6 +405,7 @@ function render(){
  $('warn').style.display=(!S.kr&&T-lastK<2)?'block':'none';
  $('cyl').innerHTML=ret.map((r,i)=>`<div class="cyl"><b>Cyl ${i+1}</b><div class="bar"><i style="width:${r/12*100}%"></i></div><span>−${f(r,1)}° · ${kc[i]} cliq.</span></div>`).join('');
  const C=[
+  ['0. Signal débitmètre ('+f(m.maf*3.6,1)+' kg/h) : code '+f(mafCode(m.maf*3.6),1)+' / 255, ≈ '+f(mafCode(m.maf*3.6)/255*5,2)+' V (id_maf_tab)','lu → '+f(m.maf,1)+' g/s'],
   ['1. Pédale → ouverture du papillon motorisé',f(m.thr,1)+' %'],
   ['2. Pression dans le collecteur',f(m.map)+' hPa'],
   ['3. Taux de remplissage (avec effet VANOS)',f(m.ve*100,1)+' %'],
