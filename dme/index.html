@@ -11,144 +11,161 @@
 :root{color-scheme:light dark;--bg:light-dark(#f2efe9,#11151a);--pn:light-dark(#fff,#1a2027);--ink:light-dark(#14181d,#e8ecf0);--mut:light-dark(#5a646e,#94a1ac);--line:light-dark(#dcd6cc,#2a323b);--acc:#ff6a1a;--air:light-dark(#0e8a80,#38c4b6);--warn:light-dark(#c4161c,#ff5a5f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:"Barlow Condensed",sans-serif;line-height:1.05;margin:0}
-h2{font-size:22px;margin-bottom:8px}
-.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 Inter,system-ui,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+h1,h2,h3{font-family:"Barlow Condensed",sans-serif;line-height:1.1;margin:0}
 .mut{color:var(--mut)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-header{background:var(--ink);color:var(--bg);padding:22px 0 18px}
-header h1{font-size:clamp(32px,5vw,50px)}
-header h1 b{color:var(--acc)}
-header p{margin:6px 0 0;max-width:70ch;opacity:.8;font-size:15px}
-</style>
-<header><div class="wrap">
-<h1>Banc moteur virtuel : <b>M54B30</b> et stratégies type MS43</h1>
-<p>Le régime est imposé, comme sur un banc. Tu bouges les curseurs, le calculateur recalcule la charge, l'injection, l'avance et le VANOS 20 fois par seconde. Les cartographies d'avance (98 et 91 RON), la consigne VANOS admission, la calibration du débitmètre et le retrait par cliquetis sont les vraies tables du 430056 ; les autres valeurs sont encore des estimations plausibles.</p>
-</div></header>
-
-<style>
-main{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;padding-top:16px;padding-bottom:16px}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
-.pn{background:var(--pn);border:1px solid var(--line);border-radius:10px;padding:14px}
-.sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin-bottom:12px;font-size:14px}
-.sl output{font-weight:600;font-variant-numeric:tabular-nums}
-.sl input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--acc)}
-.tg{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
-.tg input{width:22px;height:22px;accent-color:var(--acc)}
-.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+header{flex:none;display:flex;align-items:center;gap:14px;padding:7px 12px;background:var(--ink);color:var(--bg)}
+header h1{font-size:24px;white-space:nowrap}header h1 b{color:var(--acc)}
+header p{margin:0;font-size:12.5px;opacity:.8;flex:1;line-height:1.3}
+button{font:600 13px Inter,sans-serif;min-height:32px;padding:0 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 button:hover{border-color:var(--acc)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-#hot{background:var(--acc);color:#fff;border-color:var(--acc)}
+#ob{background:var(--acc);color:#fff;border-color:var(--acc);flex:none}
 </style>
-<main class="wrap">
+<header>
+<h1>Banc virtuel <b>M54B30</b> · MS43 430056</h1>
+<p>Tables réelles : avance 98/91, VANOS admission, débitmètre, retrait par cliquetis. Le reste est estimé.</p>
+<button id="ob">Récapitulatif</button>
+</header>
+
+<style>
+main{flex:1;min-height:0;display:grid;grid-template-columns:225px minmax(0,1fr) minmax(0,.8fr);gap:8px;padding:8px}
+.pn{background:var(--pn);border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;min-height:0}
+.pn h2{font-size:16px;margin-bottom:3px}
+.col{display:grid;gap:8px;min-height:0}
+.cw{flex:1;min-height:0;position:relative}
+.cw canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+aside{overflow:auto}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 6px;margin-bottom:4px;font-size:12.5px}
+.sl output{font-weight:600;font-variant-numeric:tabular-nums}
+.sl input{grid-column:1/-1;width:100%;height:20px;margin:0;accent-color:var(--acc)}
+.tg{display:flex;align-items:center;gap:7px;min-height:26px;font-size:13px;cursor:pointer}
+.tg input{width:17px;height:17px;accent-color:var(--acc)}
+.pre{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:4px}
+.pre button{font-size:12px;padding:0 6px}
+#hot{background:var(--acc);color:#fff;border-color:var(--acc)}
+.kpi{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.kpi div{background:var(--pn);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+.kpi span{display:block;font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi b{font:700 22px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.kpi b small{font-size:13px;color:var(--mut);margin-left:2px}
+#warn{display:none;position:absolute;top:4px;left:44px;right:8px;background:var(--warn);color:#fff;border-radius:6px;padding:4px 10px;font-weight:600;font-size:13px;z-index:1}
+.cyl{display:grid;grid-template-columns:3.2em 1fr 8.5em;gap:6px;align-items:center;font-size:12.5px;margin:2px 0}
+.bar{height:11px;background:var(--bg);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)}
+.cyl span{font-variant-numeric:tabular-nums;text-align:end}
+.ch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 10px;font-size:12px;line-height:1.3;overflow:auto}
+.ch div:nth-child(odd){color:var(--mut)}
+.ch div:nth-child(even){font-weight:600;font-variant-numeric:tabular-nums;text-align:end;white-space:nowrap}
+@media(max-width:1000px){body{height:auto;overflow:auto}main{grid-template-columns:minmax(0,1fr)}.col{grid-template-rows:none!important}.cw{min-height:220px}.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+<main>
 <aside class="pn">
 <h2>Commandes</h2>
 <div id="sl"></div>
 <label class="tg"><input type="checkbox" id="kr" checked> Régulation de cliquetis</label>
 <label class="tg"><input type="checkbox" id="van" checked> VANOS actif</label>
-<h2 style="margin-top:12px">Situations</h2>
 <div class="pre">
 <button data-p="ralenti">Ralenti</button>
 <button data-p="croisiere">Croisière</button>
 <button data-p="pleine">Pleine charge</button>
-<button data-p="froid">Démarrage à froid</button>
-<button data-p="cliquetis" id="hot">Provoquer le cliquetis</button>
-<button id="rz">Remettre les compteurs à zéro</button>
+<button data-p="froid">Départ à froid</button>
+<button data-p="cliquetis" id="hot">Cliquetis !</button>
+<button id="rz">Remise à zéro</button>
 </div>
 </aside>
 
-<div style="display:grid;gap:16px">
-<style>
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
-.kpi div{background:var(--pn);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-.kpi span{display:block;font-size:13px;color:var(--mut)}
-.kpi b{font:700 30px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
-.kpi b small{font-size:16px;color:var(--mut);margin-left:3px}
-#warn{display:none;background:var(--warn);color:#fff;border-radius:10px;padding:10px 14px;font-weight:600}
-canvas{display:block;width:100%}
-</style>
+<div class="col" style="grid-template-rows:auto minmax(0,1.25fr) minmax(0,1fr)">
 <div class="kpi" id="kpi"></div>
-<div id="warn">Cliquetis non corrigé : sur un vrai moteur, pistons et segments sont en danger.</div>
-
-<section class="pn">
-<h2>Avance à l'allumage, cylindre par cylindre (10 dernières secondes)</h2>
-<canvas id="tr" style="height:280px"></canvas>
-<p class="mut" style="font-size:13px;margin:6px 0 0">Points orange : cliquetis détecté. Le calculateur ne connaît pas la limite de cliquetis : il ne la découvre qu'en la franchissant, puis il retire de l'avance au seul cylindre concerné et la rend petit à petit.</p>
-</section>
-
-<style>
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
-.cyl{display:grid;grid-template-columns:3.5em 1fr 9.5em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
-.bar{height:14px;background:var(--bg);border-radius:7px;overflow:hidden}
-.bar i{display:block;height:100%;background:var(--acc)}
-.cyl span{font-variant-numeric:tabular-nums;text-align:end}
-</style>
-<div class="two">
-<section class="pn">
-<h2>Retrait d'avance par cylindre</h2>
-<div id="cyl"></div>
-<p class="mut" style="font-size:13px;margin:8px 0 0">À chaque cliquetis, le calculateur retire 3,0° (3,4° sous 1000 tr/min, courbe réelle id_iga_dec_knk_1__n), 12° au maximum (estimation), puis rend 1,2° par seconde. Le cylindre 4 est réglé un peu plus sensible, comme un cylindre qui chauffe davantage.</p>
-</section>
-<section class="pn">
-<h2>VANOS : consigne et position réelle</h2>
-<canvas id="vt" style="height:190px"></canvas>
-<p class="mut" style="font-size:13px;margin:6px 0 0">La came suit sa consigne avec un retard. Huile froide (eau sous 40 °C) : elle réagit beaucoup plus lentement.</p>
-</section>
+<section class="pn"><h2>Avance par cylindre (10 s)</h2><div class="cw"><div id="warn">Cliquetis non corrigé : pistons en danger sur un vrai moteur</div><canvas id="tr"></canvas></div></section>
+<div class="col" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+<section class="pn"><h2>Retrait par cylindre</h2><div id="cyl"></div></section>
+<section class="pn"><h2>VANOS : consigne / réel</h2><div class="cw"><canvas id="vt"></canvas></div></section>
+</div>
 </div>
 
-<div class="two">
-<section class="pn"><h2>Cartographie d'avance de base — réelle 430056</h2><canvas id="ma" style="height:220px"></canvas><p class="mut" style="font-size:13px;margin:6px 0 0">Mélange de ip_iga_ron_98_pl_ivvt et ip_iga_ron_91_pl_ivvt selon l'adaptation octane. Le calculateur ne connaît pas l'octane : trop de cliquetis le fait glisser vers la carto 91, puis il remonte lentement vers la 98. Axe vertical : mg d'air par cylindre.</p></section>
-<section class="pn"><h2>Cartographie VANOS admission — réelle 430056</h2><canvas id="mv" style="height:220px"></canvas><p class="mut" style="font-size:13px;margin:6px 0 0">ip_cam_sp_tco_1_in_pl__n__maf_iv : position de came de 126° (repos) à 96°. Affichée ici en degrés d'avance par rapport au repos (0 à 30°). Axe vertical : mg d'air par cylindre.</p></section>
-</div>
-
-<style>
-.ch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:15px}
-.ch div:nth-child(odd){color:var(--mut)}
-.ch div:nth-child(even){font-weight:600;font-variant-numeric:tabular-nums;text-align:end}
-</style>
-<section class="pn">
-<h2>La chaîne de calcul, étape par étape</h2>
-<div class="ch" id="ch"></div>
-</section>
+<div class="col" style="grid-template-rows:minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr)">
+<section class="pn"><h2>Avance de base — réelle (98/91)</h2><div class="cw"><canvas id="ma"></canvas></div></section>
+<section class="pn"><h2>VANOS admission — réel</h2><div class="cw"><canvas id="mv"></canvas></div></section>
+<section class="pn"><h2 style="display:flex;justify-content:space-between;align-items:center">Chaîne de calcul <button id="cd" style="min-height:24px;font-size:11.5px">Détails</button></h2><div class="ch" id="ch"></div></section>
 </div>
 </main>
 
 <style>
-#recap{padding-bottom:32px}
-#recap h2{font-size:30px;margin:8px 0 12px}
-#recap h3{font:700 20px/1.2 "Barlow Condensed",sans-serif;margin:18px 0 6px}
-#recap p,#recap li{max-width:80ch}
-#recap table{width:100%;border-collapse:collapse;font-size:14px;background:var(--pn)}
-#recap th,#recap td{border:1px solid var(--line);padding:6px 8px;text-align:start;vertical-align:top}
-#recap th{background:var(--bg)}
+#rc{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10;padding:24px}
+#rc.on{display:block}
+#rc>div{background:var(--bg);border-radius:10px;max-width:1100px;margin:0 auto;height:100%;overflow:auto;padding:18px 22px}
+#rc .toc{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 6px;position:sticky;top:-18px;background:var(--bg);padding:6px 0;z-index:1}
+#rc .toc button{font-size:12px;min-height:28px}
+#rc pre{background:var(--pn);border:1px solid var(--line);border-radius:8px;padding:10px;overflow-x:auto;font-size:12.5px;margin:6px 0}
+#rc .top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+#rc h2{font-size:28px}
+#rc h3{font-size:19px;margin:16px 0 6px;scroll-margin-top:96px}
+.R{color:var(--air);font-weight:700}.P{color:var(--mut);font-weight:700}.E{color:var(--acc);font-weight:700}
+#rc p,#rc li{max-width:85ch;font-size:14.5px}
+#rc table{width:100%;border-collapse:collapse;font-size:13.5px;background:var(--pn);min-width:560px}
+#rc th,#rc td{border:1px solid var(--line);padding:5px 8px;text-align:start;vertical-align:top}
+#rc th{background:var(--bg)}
+#rc .scroll{overflow-x:auto}
+#rc code{font-size:12.5px;overflow-wrap:anywhere}
 .ok{color:var(--air);font-weight:600}.est{color:var(--acc);font-weight:600}
-#recap code{font-size:13px;overflow-wrap:anywhere}
-#recap .scroll{overflow-x:auto}
-#recap table{min-width:560px}
 </style>
-<section id="recap" class="wrap">
-<h2>Récapitulatif : ce qui vient du calculateur, ce qui est estimé</h2>
+<div id="rc" role="dialog" aria-modal="true" aria-label="Récapitulatif"><div>
+<div class="top"><h2>Récapitulatif : ce qui vient du calculateur, ce qui est estimé</h2><button id="cb">Fermer</button></div>
+<nav class="toc"><button data-go="lg">Lire les graphiques</button><button data-go="cc">Chaîne de calcul</button><button data-go="vr">Valeurs réelles</button><button data-go="st">Stratégie BMW</button><button data-go="ac">À confirmer</button><button data-go="es">Encore estimé</button><button data-go="me">Méthode TunerPro</button><button data-go="ex">Extraire la calibration</button><button data-go="ms">Le MS43</button><button data-go="ds">Désassembler</button><button data-go="re">REA</button><button data-go="pr">Prix IDA</button><button data-go="ar">Calculateurs BMW</button><button data-go="bc">Boîtier de course</button><button data-go="rs">Ressources</button></nav>
+<h3 id="lg">Lire les graphiques</h3>
+<ul>
+<li><b>Avance par cylindre</b> : lignes vertes = avance réelle des 6 cylindres ; tirets = consigne avant retrait ; pointillés = limite de cliquetis (le calculateur ne la connaît pas, il la découvre en la franchissant) ; points orange = cliquetis détectés.</li>
+<li><b>Retrait par cylindre</b> : à chaque cliquetis, retrait selon <code>id_iga_dec_knk_1__n</code> (3,0°, 3,4° sous 1000 tr/min), 12° au maximum (estimé), récupération 1,2°/s (estimée). Le cylindre 4 est réglé un peu plus sensible.</li>
+<li><b>VANOS</b> : pointillés = consigne, trait plein = position réelle. La came suit avec un retard, beaucoup plus lent huile froide (eau sous 40 °C).</li>
+<li><b>Cartographies</b> : axe horizontal = régime, axe vertical = mg d'air par cylindre ; le cercle marque le point de fonctionnement. L'avance affichée est le mélange des cartos 98 et 91 selon l'adaptation octane ; le VANOS est affiché en degrés d'avance par rapport au repos (126°).</li>
+<li>Le régime est imposé, comme sur un banc. Le curseur d'octane règle le carburant réellement dans le réservoir (le calculateur, lui, ne le connaît pas).</li>
+</ul>
+
 <p>Le simulateur part d'un modèle pédagogique dont les valeurs sont remplacées, une à une, par celles relevées dans le calculateur Siemens MS43, logiciel 430056, avec TunerPro.</p>
 
-<h3>Valeurs réelles du 430056</h3>
+<h3 id="cc">La chaîne de calcul en détail</h3>
+<p>À chaque pas de 50 ms, le simulateur refait ce calcul dans l'ordre, comme un calculateur. Origine : <span class="R">réel</span> = table du 430056, <span class="P">physique</span> = loi physique ou définition, <span class="E">estimé</span> = valeur plausible à remplacer.</p>
+<div class="scroll"><table>
+<thead><tr><th>Étape</th><th>Ce qui se passe</th><th>Calcul</th><th>Origine</th></tr></thead>
+<tbody>
+<tr><td><b>0. Signal débitmètre</b></td><td>Le débitmètre à film chaud envoie une tension ; le calculateur la numérise en un code 0–255 et lit le débit (kg/h) dans <code>id_maf_tab</code>, en interpolant entre deux cases. Le simulateur fait le chemin inverse : il part du débit calculé et affiche le code et la tension que verrait le calculateur.</td><td><code>débit = id_maf_tab[code] ; tension ≈ code ÷ 255 × 5 V</code></td><td><span class="R">réel</span><br>Table réelle ; conversion code → tension supposée</td></tr>
+<tr><td><b>1. Pédale → papillon</b></td><td>Avec un papillon motorisé, la pédale n'ouvre pas directement le papillon : le calculateur traduit la demande du conducteur en ouverture. Courbe progressive pour la douceur en bas de course ; pied levé, une petite ouverture tient le ralenti.</td><td><code>papillon = 2 + 98 × (pédale/100)^1,25 % ; 2,5 % pied levé</code></td><td><span class="E">estimé</span><br>Estimé (tables pvs / tps à relever)</td></tr>
+<tr><td><b>2. Pression collecteur</b></td><td>Le papillon freine l'air, le moteur l'aspire : la pression dans le collecteur résulte de cet équilibre. À ouverture égale, plus le régime monte, plus le moteur aspire et plus la pression baisse.</td><td><code>section = 0,03 + 0,97 × papillon^1,5 ; p = 1013 × (1 − e^(−8 × section ÷ √(N/1000))) hPa, au plus 98 %</code></td><td><span class="E">estimé</span><br>Modèle simplifié</td></tr>
+<tr><td><b>3. Taux de remplissage</b></td><td>Part du cylindre réellement remplie par rapport à son volume. Il culmine vers 4200 tr/min (accord d'admission), gagne jusqu'à 5 % avec le VANOS avancé vers 3000 tr/min, et baisse à faible pression (gaz brûlés restants).</td><td><code>VE = [0,78 + 0,17 × cloche(N ; 4200 ; 2300)] + 0,05 × (avance came/30) × cloche(N ; 3000 ; 1800) − 0,02 × (avance came/30) × [haut régime] ; × (0,85 + 0,15 × p/1013)</code></td><td><span class="E">estimé</span><br>Estimé</td></tr>
+<tr><td><b>4. Masse d'air par cylindre</b></td><td>Loi des gaz parfaits : la masse d'air dépend de la pression, de la température de la charge (l'air se réchauffe un peu au contact du moteur) et du volume d'un cylindre.</td><td><code>ρ = p ÷ (287 × T) ; T = T air + 12 % × (T eau − T air) ; m = VE × ρ × 0,4965 L</code></td><td><span class="P">physique</span><br>Physique</td></tr>
+<tr><td><b>5. Charge relative rl</b></td><td>Grandeur de référence des calculateurs Bosch / Siemens : l'air aspiré rapporté à un cylindre rempli d'air à 0 °C et 1013 hPa. Les cartographies du MS43 utilisent directement la masse en mg (étape 4).</td><td><code>rl = m ÷ (1,293 kg/m³ × 0,4965 L) × 100 %</code></td><td><span class="P">physique</span><br>Définition</td></tr>
+<tr><td><b>6. Lambda de consigne</b></td><td>λ = 1 : mélange stœchiométrique (catalyseur). À forte charge, le calculateur enrichit pour refroidir la chambre et protéger les pistons.</td><td><code>λ = 1 − 0,12 × transition(rl de 65 à 85 %) → 0,88 à pleine charge</code></td><td><span class="E">estimé</span><br>Estimé (tables lam)</td></tr>
+<tr><td><b>7. Enrichissement à froid</b></td><td>Moteur froid, une partie de l'essence se dépose sur les parois : il faut en injecter davantage.</td><td><code>+45 % × (70 − T eau) ÷ 70 sous 70 °C</code></td><td><span class="E">estimé</span><br>Estimé</td></tr>
+<tr><td><b>8. Masse de carburant</b></td><td>Il faut 14,7 g d'air pour brûler 1 g d'essence ; on divise par λ pour enrichir ou appauvrir.</td><td><code>carburant = m ÷ (14,7 × λ) × enrichissement</code></td><td><span class="P">physique</span><br>Physique</td></tr>
+<tr><td><b>9. Temps d'injection ti</b></td><td>Durée d'ouverture de l'injecteur : la masse à injecter divisée par son débit, plus un temps mort (l'injecteur met du temps à s'ouvrir, d'autant plus que la tension batterie est basse).</td><td><code>ti = carburant ÷ 2,72 mg/ms + 0,75 × (14/U)^1,6 ms</code></td><td><span class="E">estimé</span><br>Débit (≈ 220 cm³/min) et temps mort estimés</td></tr>
+<tr><td><b>10. Rapport cyclique</b></td><td>Part du temps d'un cycle (2 tours) pendant laquelle l'injecteur est ouvert. Au-delà de 80–85 %, l'injecteur est trop petit.</td><td><code>rapport = ti ÷ (120 000 ÷ N)</code></td><td><span class="P">physique</span><br>Physique</td></tr>
+<tr><td><b>10 bis. Adaptation octane</b></td><td>Le calculateur ne connaît pas l'octane : il part de la carto 98 et glisse vers la 91 quand il détecte du cliquetis, puis remonte lentement.</td><td><code>part 98 : −4 % par cliquetis, +2 %/s sans cliquetis</code></td><td><span class="E">estimé</span><br>Stratégie réelle, vitesses estimées</td></tr>
+<tr><td><b>11. Avance de base</b></td><td>Lue dans les deux vraies cartographies du 430056 (régime × mg d'air), avec interpolation bilinéaire entre les cases, puis mélangée selon l'adaptation.</td><td><code>avance = part98 × carto98(N, m) + (1 − part98) × carto91(N, m)</code></td><td><span class="R">réel</span><br>Tables réelles</td></tr>
+<tr><td><b>12. Corrections d'avance</b></td><td>Air chaud à forte charge : moins d'avance (risque de cliquetis). Moteur froid à charge partielle : un peu plus d'avance (combustion lente). Eau très chaude : moins d'avance. Plus ton réglage manuel.</td><td><code>air : −0,15°/°C au-dessus de 35 °C ; eau : jusqu'à +3° à froid, −0,3°/°C au-dessus de 105 °C ; + réglage</code></td><td><span class="E">estimé</span><br>Estimé</td></tr>
+<tr><td><b>13. Cliquetis</b></td><td>La limite de cliquetis est une propriété du moteur, que le calculateur ne connaît pas : il ne la découvre qu'en la franchissant. Chaque cylindre a sa propre limite (cyl 4 un peu plus sensible). À chaque cliquetis, retrait sur ce cylindre seul, puis récupération progressive.</td><td><code>limite = carto98 + 3 + 1,2 × (RON − 95) − (air chaud, eau chaude) + 14° à faible charge ; probabilité par combustion = sigmoïde((avance − limite) ÷ 0,6) ; retrait = id_iga_dec_knk_1__n (3,0–3,4°), max 12°, récupération 1,2°/s</code></td><td><span class="R">réel</span><br>Retrait réel ; limite, maximum et récupération estimés</td></tr>
+<tr><td><b>14. VANOS</b></td><td>Consigne d'admission lue dans la vraie table (126° = repos), affichée en degrés d'avance. La came suit la consigne avec un retard (plus lent huile froide). L'échappement est encore estimé.</td><td><code>admission = 126 − table(N, m) ; échappement = 28 × cloche(N ; 2500 ; 1800) × (charge proche de 40 %) ; suivi : constante de temps 0,15 s (0,7 s sous 40 °C)</code></td><td><span class="R">réel</span><br>Admission réelle, échappement estimé</td></tr>
+<tr><td><b>—. Couple et puissance</b></td><td>Indicateurs de résultat, pas une fonction du calculateur : le couple suit la charge, baisse quand l'avance s'éloigne de l'optimum (MBT), gagne un peu avec un mélange riche, moins les frottements.</td><td><code>C = 300 × rl/86 × [1 − 0,0022 × (avance − MBT)²] × [1 + 0,3 × (1 − λ)] − (15 + 0,004 × N) ; MBT = carto98 + 5° ; P = C × N ÷ 9549 kW (× 1,36 ch)</code></td><td><span class="E">estimé</span><br>Modèle simplifié, calé ≈ 300 Nm</td></tr>
+</tbody></table></div>
+
+<h3 id="vr">Valeurs réelles du 430056</h3>
 <div class="scroll"><table>
 <thead><tr><th>Table</th><th>Rôle</th><th>Format</th><th>Ce qu'on y voit</th></tr></thead>
 <tbody>
 <tr><td><code>ip_iga_ron_98_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 98</td><td>20 régimes (320–6500 tr/min) × 16 charges (50–700 mg d'air/cylindre)</td><td>De −9,8° (ralenti, pleine charge) à 35,6° (haut régime, faible charge)</td></tr>
 <tr><td><code>ip_iga_ron_91_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 91</td><td>Mêmes axes</td><td>Jusqu'à environ 11° de moins à forte charge (ex. 3000 tr/min, 500 mg : 12,4° contre 23,6°)</td></tr>
 <tr><td><code>ip_cam_sp_tco_1_in_pl__n__maf_iv</code></td><td>Consigne VANOS admission (moteur chaud)</td><td>16 régimes (600–6500 tr/min) × 12 charges (50–600 mg)</td><td>126° au repos (ralenti, faible charge), jusqu'à 96° (30° d'avance) vers 2000–3500 tr/min à forte charge, retour vers 126° au-dessus de 5500 tr/min à pleine charge</td></tr>
-<tr><td><code>id_maf_tab</code></td><td>Calibration du débitmètre : signal brut → débit d'air</td><td>256 valeurs (code 0–255)</td><td>0 à 1024 kg/h, courbe progressive ; ≈ 540 kg/h (code ≈ 207) à pleine charge 6000 tr/min</td></tr>
+<tr><td><code>id_maf_tab</code></td><td>Calibration du débitmètre : signal brut → débit d'air</td><td>256 valeurs (code 0–255)</td><td>0 à 1024 kg/h, courbe progressive ; ≈ 540 kg/h (code ≈ 213) à pleine charge 6000 tr/min</td></tr>
 <tr><td><code>id_iga_dec_knk_1__n</code></td><td>Retrait d'avance par cliquetis</td><td>6 régimes (992–4512 tr/min)</td><td>3,4° sous 1000 tr/min, puis 3,0°</td></tr>
 </tbody></table></div>
 <p>La table 98 a été vérifiée case par case contre un copier-coller TunerPro. La 91 et la courbe de cliquetis ont été relevées sur capture d'écran.</p>
 
-<h3>Ce que les tables apprennent sur la stratégie BMW</h3>
+<h3 id="st">Ce que les tables apprennent sur la stratégie BMW</h3>
 <ul>
 <li>Les valeurs sont des multiples de 0,375° : tables codées sur 8 bits.</li>
 <li>L'axe de charge des cartographies d'avance est la <b>masse d'air par cylindre en mg</b>, issue du débitmètre, et non la pression collecteur.</li>
@@ -157,7 +174,7 @@ canvas{display:block;width:100%}
 <li>Le cliquetis est corrigé cylindre par cylindre, par pas fixes de 3°.</li>
 </ul>
 
-<h3>Ce qui reste estimé</h3>
+<h3 id="es">Ce qui reste estimé</h3>
 <div class="scroll"><table>
 <thead><tr><th>Élément</th><th>Valeur actuelle</th><th>Table à relever</th></tr></thead>
 <tbody>
@@ -171,7 +188,7 @@ canvas{display:block;width:100%}
 <tr><td>Limite de cliquetis, couple, frottements</td><td class="est">modèle physique simplifié</td><td>pas dans le calculateur (propriété du moteur)</td></tr>
 </tbody></table></div>
 
-<h3>Méthode et pièges rencontrés</h3>
+<h3 id="me">Méthode et pièges rencontrés</h3>
 <ul>
 <li><b>Bon XDF pour le bon logiciel</b> : un XDF MS42 sur un fichier MS43 affiche les noms de tables, mais toutes les valeurs sont fausses.</li>
 <li><b>Bonne taille de fichier</b> : un XDF « 64 Ko » attend le seul bloc de calibration. Sur un dump complet de 512 Ko, la calibration commence à 0x70000 : il faut extraire ce bloc (fichier <code>_Partial.bin</code>), sinon TunerPro lit du code (axes à 8160 partout, valeurs incohérentes).</li>
@@ -179,7 +196,122 @@ canvas{display:block;width:100%}
 <li><b>Lire les noms</b> : <code>c_</code> constante, <code>id_</code> courbe à une entrée, <code>ip_</code> cartographie à deux entrées ; après <code>__</code>, les axes (<code>n</code> régime, <code>maf</code> charge, <code>tco</code> température d'eau). <code>iga</code> allumage, <code>knk</code> cliquetis, <code>dec</code>/<code>inc</code> retirer/rendre.</li>
 <li>Le fichier étudié (<code>Logger_EWSSignatur_CHKSoff</code>) est déjà modifié. Pour les stratégies d'origine, un dump d'origine reste la référence.</li>
 </ul>
-</section>
+
+<h3 id="ac">Tables relevées, rôle à confirmer</h3>
+<div class="scroll"><table>
+<thead><tr><th>Table</th><th>Adresse (bloc 64 Ko / dump 512 Ko)</th><th>Format</th><th>Valeurs</th></tr></thead>
+<tbody>
+<tr><td><code>ip_iga_aj_ron_91__n__maf</code></td><td>0x6B59 / 0x76B59</td><td>8 régimes (608–6208 tr/min) × 6 charges (98–425 mg)</td><td>−7,5° à −24,4°</td></tr>
+<tr><td><code>ip_iga_aj_ron_98__n__maf</code></td><td>0x6B89 / 0x76B89</td><td>Mêmes axes</td><td>−7,5° à −28,1°</td></tr>
+</tbody></table></div>
+<ul>
+<li>Même forme (retard maximal vers 2000–2500 tr/min à forte charge), mais la 98 est <b>plus négative</b> que la 91 (2240 tr/min, 376 mg : −28,1° contre −24,4°).</li>
+<li>Ce n'est pas l'écart entre les cartos 98 et 91 (3500 tr/min, 375 mg : écart 9,8°, table −23,6°), ni une avance plancher commune (carto + table : +1,2° en 98 contre −5,6° en 91).</li>
+<li><b>Hypothèse</b> : limite de retrait de la régulation / adaptation du cliquetis, propre à chaque carburant (<code>aj</code> = adjustment). À confirmer en désassemblant le code qui lit ces adresses, ou auprès de la communauté MS4X.</li>
+</ul>
+<p><b>Autres tables repérées, pas encore relevées</b> (interprétations probables d'après les noms) :</p>
+<ul>
+<li><code>id_iga_dec_knk_2__n</code> : second pas de retrait, peut-être pour un cliquetis répété.</li>
+<li><code>id_iga_inc_knk__n</code> : pas de récupération de l'avance après cliquetis.</li>
+<li><code>id_iga_cycnr_tra_knk__n</code> : nombre de cycles (<code>cycnr</code>) sans cliquetis avant de rendre un pas.</li>
+<li><code>id_iga_tra_dec__n</code> / <code>id_iga_tra_inc__n</code> : réglages équivalents en transitoire (accélération, décélération).</li>
+<li><code>id_iga_egr_mon2__idx</code>, <code>id_iga_igc_mon2__idx</code>, <code>id_iga_lgrd_st_aj__n</code> : surveillance / diagnostic.</li>
+<li><code>ip_cam_sp_tco_2_…</code> (variante moteur froid), <code>ip_cam_sp_…_is_…</code> (ralenti), <code>ip_cam_sp_tco_1_ex_pl__n__maf_iv</code> (VANOS échappement).</li>
+<li><code>ldp_id_maf_tab_1/_2</code> : probablement variantes ou corrections de la courbe du débitmètre.</li>
+<li>Pour les tables VANOS : <code>sp</code> = consigne, <code>in</code>/<code>ex</code> = admission/échappement, <code>tco_1</code>/<code>tco_2</code> = variantes selon la température d'eau.</li>
+</ul>
+
+<h3 id="ex">Extraire le bloc de calibration d'un dump 512 Ko</h3>
+<p>Un XDF « 64 Ko » s'utilise sur le seul bloc 0x70000–0x7FFFF. Vérifier d'abord la taille du fichier : 524 288 octets pour un dump complet, 65 536 pour le bloc seul.</p>
+<pre id="py">src = r"C:\chemin\vers\ton_dump_512k.bin"
+data = open(src, "rb").read()
+print("Taille :", len(data), "octets")
+assert len(data) == 512 * 1024, "Ce n'est pas un dump de 512 Ko"
+open(src.replace(".bin", "_calib64k.bin"), "wb").write(data[0x70000:0x80000])
+print("Bloc de calibration extrait")</pre>
+<button id="cp">Copier le script</button>
+<p>Pour convertir une adresse : adresse dans le dump complet = adresse dans le bloc 64 Ko + 0x70000 (ex. <code>0x4095</code> → <code>0x74095</code>).</p>
+
+<h3 id="ms">Le calculateur Siemens MS43</h3>
+<div class="scroll"><table>
+<tbody>
+<tr><th>Logiciel</th><td>430056 : la version sur laquelle la communauté a le plus travaillé (définitions les plus complètes avec la 430069)</td></tr>
+<tr><th>Moteur</th><td>BMW M54 (ici M54B30, 6 cylindres en ligne, 3 litres)</td></tr>
+<tr><th>Processeur</th><td>Infineon C167CR-LM, 16 bits, famille C166</td></tr>
+<tr><th>Mémoire</th><td>Flash 29F400 de 512 Ko ; tout le programme y est, pas besoin de lire la mémoire interne du processeur</td></tr>
+<tr><th>Calibration</th><td>Dernier bloc de 64 Ko (à partir de 0x70000)</td></tr>
+<tr><th>Fonctions</th><td>Papillon motorisé (EML/EDK), débitmètre à film chaud, double VANOS, injection séquentielle, allumage, cliquetis cylindre par cylindre, lambda, ralenti, volet d'admission</td></tr>
+<tr><th>Fichier étudié</th><td><code>MS430056_Logger_EWSSignatur_CHKSoff</code> : déjà modifié (patch de logging, signature EWS, contrôle des checksums désactivé)</td></tr>
+</tbody></table></div>
+<ul><li><b>Toujours recalculer les checksums</b> avant de flasher un MS43 modifié (outil de correction ou flasheur MS4X).</li></ul>
+
+<h3 id="ds">Désassembler le code du MS43</h3>
+<ul>
+<li>Il n'existe <b>aucun décompilateur C166</b> : le code se lit en assembleur, quel que soit l'outil.</li>
+<li><b>Ghidra</b> (gratuit) ne gère pas le C166 de base : il faut un module communautaire.</li>
+<li><b>IDA</b> désassemble le C166, mais sa carte mémoire par défaut est fausse pour le MS43 : il ne décode que le premier segment de 64 Ko. Il faut remettre la flash en mémoire linéaire, comme le CPU la voit, et utiliser le <code>c166.cfg</code> adapté au MS43 publié sur le forum RomRaider.</li>
+<li>Comprendre les <b>registres DPP</b> (adressage par segments du C167) est indispensable pour suivre les accès aux tables.</li>
+<li>Méthode pour trouver le rôle d'une table : chercher dans le code les références à son adresse, puis lire ce que la routine en fait (addition, comparaison, limite…).</li>
+</ul>
+
+<h3 id="re">REA (github.com/morluto/rea)</h3>
+<ul>
+<li>Couche MCP qui permet à un agent IA (Claude, etc.) de piloter Hopper, Ghidra, IDA ou Kuna, et de répondre avec le code à l'appui. Utilisable aussi en ligne de commande. Licence MIT.</li>
+<li>Rien de spécifique aux calculateurs : pour un firmware, il découpe l'image (Binwalk / Unblob) puis passe la main au désassembleur. Processeur, adresse de base et carte mémoire restent à régler soi-même.</li>
+<li>Il ne trouve pas les cartographies : c'est le rôle du XDF / A2L.</li>
+<li><b>MS43</b> : utile seulement avec IDA, Ghidra et Hopper ne gérant pas le C166. Vérifier sur le Discord de REA que l'intégration fonctionne avec IDA Home (idalib / MCP).</li>
+<li><b>Calculateurs TriCore</b> (MSD80, MEVD17…) : utilisables directement avec Ghidra.</li>
+<li>Installation : <code>npx rea-agents setup</code>, depuis un dossier de confiance.</li>
+</ul>
+
+<h3 id="pr">Prix des désassembleurs (relevés le 23 novembre 2026)</h3>
+<div class="scroll"><table>
+<thead><tr><th>Édition</th><th>Prix</th><th>Usage</th><th>Remarque</th></tr></thead>
+<tbody>
+<tr><td>IDA Free</td><td>0</td><td>Non commercial</td><td>x86 / x64 seulement : inutilisable pour un calculateur</td></tr>
+<tr><td><b>IDA Home</b></td><td><b>365 $ / an</b></td><td>Non commercial</td><td>70+ processeurs désassemblés, 11 décompilateurs cloud, IDAPython, débogueur : suffisant pour le MS43</td></tr>
+<tr><td>IDA Pro Essential</td><td>dès 1 099 € / an</td><td>Commercial</td><td>2 décompilateurs cloud d'une famille</td></tr>
+<tr><td>IDA Pro Expert</td><td>dès 2 999 € / an</td><td>Commercial</td><td>2 décompilateurs locaux</td></tr>
+<tr><td>IDA Pro Ultimate</td><td>dès 8 599 € / an</td><td>Commercial</td><td>Tous les décompilateurs</td></tr>
+<tr><td>Binary Ninja Personal</td><td>199 $ (licence perpétuelle, 1 an de mises à jour)</td><td>Non commercial</td><td>Autre option</td></tr>
+<tr><td>Ghidra</td><td>0</td><td>Libre</td><td>8051, PowerPC, TriCore natifs ; C166 par module communautaire</td></tr>
+</tbody></table></div>
+<p>Pas de décompilateur C166 chez Hex-Rays : payer IDA Pro n'apporte rien de plus sur le MS43. Hex-Rays fait régulièrement des promotions ; vérifier sur hex-rays.com/pricing au moment d'acheter.</p>
+
+<h3 id="ar">Processeurs des calculateurs BMW</h3>
+<p>Aucun calculateur moteur ne tourne sur x86/x64 : ce sont des microcontrôleurs embarqués.</p>
+<div class="scroll"><table>
+<thead><tr><th>Époque</th><th>Calculateurs</th><th>Processeur</th><th>Outil</th></tr></thead>
+<tbody>
+<tr><td>Années 80–90</td><td>Bosch Motronic M1.x / M3.x</td><td>Famille Intel 8051 (8 bits)</td><td>Ghidra natif</td></tr>
+<tr><td>Fin 90 – années 2000</td><td>Siemens MS41 / MS42 / <b>MS43</b>, Bosch ME7.x</td><td>Infineon C166 / C167 (16 bits)</td><td>IDA, ou Ghidra + module</td></tr>
+<tr><td>Moteurs M de la même époque</td><td>MSS5x / MSS6x</td><td>PowerPC (MPC5xx)</td><td>Ghidra natif</td></tr>
+<tr><td>2005–2015</td><td>Siemens/Continental MSV70, MSD80/81 ; Bosch MEVD17 (N20, N55…)</td><td>Infineon TriCore</td><td>Ghidra natif</td></tr>
+<tr><td>Moteurs récents</td><td>Bosch MG1 (B48, B58…)</td><td>TriCore AURIX</td><td>Lecture protégée, beaucoup plus difficile</td></tr>
+</tbody></table></div>
+
+<h3 id="bc">Construire le boîtier de course</h3>
+<ul>
+<li>Partir d'un <b>calculateur open source</b> plutôt que de recopier le code Siemens (assembleur sans noms, pensé pour la dépollution).</li>
+<li><b>rusEFI</b> (recommandé) : STM32, bonnes capacités CAN, papillon motorisé (DBW) et calage variable (VVT), firmware C/C++ sous GPL. Indispensable pour le M54, qui a un papillon motorisé et un double VANOS.</li>
+<li><b>Speeduino</b> : le moins cher et le plus accessible, mais moins adapté au papillon motorisé. <b>MegaSquirt</b> : très éprouvé, mais pas vraiment open source.</li>
+<li><b>Alternative simple</b> : garder le MS43 d'origine avec le patch communautaire MS4X (launch control, flat shift…).</li>
+<li><b>Où trouver les algorithmes</b> : documentation de formation BMW (ST055, ST034, sur archive.org) pour le principe de chaque fonction ; wiki ms4x.net pour les variables et la logique ; livre Bosch <i>Gasoline Engine Management</i> pour la théorie ; le dump en dernier recours, pour vérifier une stratégie précise.</li>
+<li><b>Sécurité du papillon motorisé, non négociable</b> : deux capteurs de pédale, deux capteurs de papillon, contrôle de cohérence, coupure en cas de défaut. Un papillon bloqué ouvert, c'est l'accident.</li>
+<li><b>Usage sur circuit uniquement</b> : un calculateur sans dépollution n'est pas homologable sur route. En France, retirer FAP, EGR ou contrôles de dépollution est interdit sur route ; lire et comprendre le programme ne pose pas de problème.</li>
+</ul>
+
+<h3 id="rs">Ressources</h3>
+<ul>
+<li>Wiki MS4X : <a href="https://www.ms4x.net">ms4x.net</a> (définitions XDF, variables, Discord)</li>
+<li>Définitions MS43 : <a href="https://github.com/ba114/Siemens-MS43">github.com/ba114/Siemens-MS43</a></li>
+<li>Forum RomRaider : fils « MS43 – Finding maps in IDA Pro? » (carte mémoire, c166.cfg) et « MS43 ECU Definitions »</li>
+<li>Documentation de formation BMW ST055 / ST034 / ST036 (archive.org)</li>
+<li>Bosch, <i>Gasoline Engine Management</i></li>
+<li>REA : <a href="https://github.com/morluto/rea">github.com/morluto/rea</a> · Hex-Rays : <a href="https://hex-rays.com/pricing">hex-rays.com/pricing</a> · rusEFI : <a href="https://rusefi.com">rusefi.com</a></li>
+</ul>
+
+</div></div>
 
 <div hidden id="pal"><i style="color:var(--ink)"></i><i style="color:var(--mut)"></i><i style="color:var(--line)"></i><i style="color:var(--acc)"></i><i style="color:var(--air)"></i><i style="color:var(--pn)"></i></div>
 
@@ -441,6 +573,10 @@ function loop(now){
  render();requestAnimationFrame(loop);
 }
 R=step(0.05);render();requestAnimationFrame(loop);
+const rc=$('rc');$('ob').addEventListener('click',()=>rc.classList.add('on'));$('cb').addEventListener('click',()=>rc.classList.remove('on'));rc.addEventListener('click',e=>{if(e.target===rc)rc.classList.remove('on')});document.addEventListener('keydown',e=>{if(e.key==='Escape')rc.classList.remove('on')});
+$('cd').addEventListener('click',()=>{rc.classList.add('on');setTimeout(()=>$('cc').scrollIntoView({block:'start'}),30)});
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.go).scrollIntoView({block:'start',behavior:'smooth'})));
+$('cp').addEventListener('click',()=>{navigator.clipboard.writeText($('py').textContent).then(()=>{$('cp').textContent='Copié'},()=>{$('cp').textContent='Copie refusée : sélectionne le texte'})});
 }
 </script>
 </body>
