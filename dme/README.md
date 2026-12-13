@@ -34,7 +34,7 @@ Page web autonome (aucune dépendance) qui recalcule 20 fois par seconde la cha�
 4. Lambda de consigne (enrichissement pleine charge) et enrichissement à froid
 5. Masse de carburant → **temps d'injection ti** (avec temps mort selon la tension batterie)
 6. **Avance** : vraies cartographies 98 et 91 du 430056, mélangées selon l'**adaptation octane**, + corrections air, eau et réglage
-7. **Régulation de cliquetis** par cylindre : retrait réel du 430056 (3,0°, 3,4° sous 1000 tr/min), 12° maxi, récupération 1,2°/s (estimées)
+7. **Régulation de cliquetis** par cylindre, réelle du 430056 : retrait de 3,0° (3,4° sous 1000 tr/min), puis récupération par petits pas après 10 à 16 combustions sans cliquetis ; seul le maximum de 12° est estimé
 8. **VANOS** admission et échappement : consigne cartographiée, position réelle avec retard (plus lent à froid)
 
 Réglages : régime (imposé, comme sur un banc), pédale, température d'air, température d'eau, tension batterie, indice d'octane, avance ajoutée. Interrupteurs pour couper la régulation de cliquetis et le VANOS.
@@ -55,6 +55,8 @@ Modèle pédagogique : la structure et la physique sont justes ; les valeurs son
 | `ip_cam_sp_tco_1_in_pl__n__maf_iv` | Consigne VANOS admission (moteur chaud) | 16 régimes (600–6500 tr/min) × 12 charges (50–600 mg) | 126° au repos (ralenti, faible charge), jusqu'à 96° (30° d'avance) vers 2000–3500 tr/min à forte charge, retour vers 126° au-dessus de 5500 tr/min à pleine charge |
 | `id_maf_tab` | Calibration du débitmètre : signal brut → débit d'air | 256 valeurs (code 0–255) | 0 à 1024 kg/h, courbe progressive ; ≈ 540 kg/h (code ≈ 213) à pleine charge 6000 tr/min |
 | `id_iga_dec_knk_1__n` | Retrait d'avance par cliquetis | 6 régimes (992–4512 tr/min) | 3,4° sous 1000 tr/min, puis 3,0° |
+| `id_iga_inc_knk__n` | Avance rendue par combustion après cliquetis | 16 régimes (480–6240 tr/min), °/seg | 0,122° à 480 tr/min, 0,047° à 3000, 0,009° au-dessus de 6000 |
+| `id_iga_cycnr_tra_knk__n` | Combustions sans cliquetis avant de rendre l'avance | 4 régimes (704–4224 tr/min) | 10, 12, 14, 16 |
 
 La table 98 a été vérifiée case par case contre un copier-coller TunerPro ; la 91 et la courbe de cliquetis ont été relevées sur capture d'écran.
 
@@ -95,6 +97,24 @@ Tables voisines :
 - `ip_tps_sp_st_pvs__pvs_av` : consigne au démarrage (pédale 0 / 35 / 50 / 90 → 0 / 0 / 15 / 70).
 - `ip_tps_sp_pvs_add_low_n__n_dif__` : ouverture ajoutée quand le régime tombe sous sa consigne, d'autant plus grande que l'écart est grand (écart −1216 tr/min → +1,25 à +6,5 ; écart +32 → 0). Second axe (−20 à 240) à identifier.
 
+### La régulation de cliquetis
+
+Le calculateur ne connaît pas la limite de cliquetis du moteur : il la découvre en la franchissant, et corrige **cylindre par cylindre**.
+
+1. **Cliquetis détecté** sur un cylindre → retrait de **3,0°** (3,4° sous 1000 tr/min) sur ce cylindre seul (`id_iga_dec_knk_1__n`). En parallèle, l'adaptation octane glisse de la carto 98 vers la 91.
+2. **Attente** de 10 à 16 combustions sans cliquetis sur ce cylindre, selon le régime (`id_iga_cycnr_tra_knk__n` : 10 à 700 tr/min, 12 à 1200, 14 à 2200, 16 au-dessus de 4200).
+3. **Récupération** par petits pas à chaque combustion (`id_iga_inc_knk__n` : 0,122° à 480 tr/min, 0,047° vers 3000, 0,009° au-dessus de 6000).
+
+| Régime | Récupération par cylindre |
+|---|---|
+| Ralenti | ≈ 0,5°/s |
+| ≈ 3000 tr/min | ≈ 1,2°/s |
+| ≈ 6000 tr/min | ≈ 0,5°/s |
+
+Récupération la plus rapide en milieu de plage, prudente à très haut régime, où un cliquetis fait le plus de dégâts. Dans le simulateur, un cylindre retardé de 3,5° à 4000 tr/min revient à 0 en ≈ 3 s.
+
+Hypothèse : « seg » = une combustion **du cylindre concerné**. Si c'était chaque allumage du moteur, la récupération serait 6 fois plus rapide ; le désassemblage permettrait de trancher. Le retrait maximum (12°) reste estimé.
+
 ### 3. Physique et principes généraux
 - Masse d'air par cylindre : loi des gaz parfaits (pression collecteur, température d'air, cylindrée unitaire, remplissage).
 - **Charge relative rl** (notion Bosch / Siemens) : air aspiré rapporté à un cylindre rempli dans les conditions de référence (0 °C, 1013 hPa).
@@ -106,7 +126,6 @@ Tables voisines :
 
 | Élément | Valeur actuelle | Table à relever |
 |---|---|---|
-| Récupération après cliquetis | 1,2°/s | `id_iga_inc_knk__n`, `id_iga_cycnr_tra_knk__n` |
 | Retrait maximum | 12° | constante `c_iga_…knk…` |
 | Vitesse de l'adaptation octane | −4 % par cliquetis, +2 %/s | `ip_iga_aj_ron_91/98__n__maf` et constantes associées |
 | Consigne VANOS échappement ; variantes à froid (`tco_2`) et ralenti (`_is_`) | formule | `ip_cam_sp_tco_1_ex_pl__n__maf_iv`, `ip_cam_sp_tco_2_…`, `ip_cam_sp_…_is_…` |
@@ -125,8 +144,8 @@ Tables voisines :
 ## Feuille de route
 
 - [x] Simulateur des stratégies de base
-- [x] Cartographies d'avance 98 / 91, consigne papillon, consigne VANOS admission, retrait par cliquetis et calibration du débitmètre réels intégrés
-- [ ] Relever le reste (récupération cliquetis, VANOS échappement, injecteurs, lambda) et l'injecter dans le simulateur
+- [x] Cartographies d'avance 98 / 91, consigne papillon, consigne VANOS admission, régulation de cliquetis (retrait et récupération) et calibration du débitmètre réels intégrés
+- [ ] Relever le reste (VANOS échappement, injecteurs, lambda, retrait maximum) et l'injecter dans le simulateur
 - [ ] Identifier le rôle de `ip_iga_aj_ron_91/98`
 - [ ] Désassembler les routines clés (calcul de charge, cliquetis, VANOS) – IDA avec `c166.cfg` MS43, ou Ghidra + module C166
 - [ ] Choisir la plateforme matérielle (rusEFI recommandé : papillon motorisé + VVT)

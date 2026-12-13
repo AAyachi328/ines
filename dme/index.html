@@ -29,7 +29,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 </style>
 <header>
 <h1>Banc virtuel <b>M54B30</b> · MS43 430056</h1>
-<p>Tables réelles : avance 98/91, VANOS admission, papillon, débitmètre, retrait par cliquetis. Le reste est estimé.</p>
+<p>Tables réelles : avance 98/91, VANOS admission, papillon, débitmètre, régulation de cliquetis. Le reste est estimé.</p>
 <button id="ob">Récapitulatif</button>
 </header>
 
@@ -121,7 +121,7 @@ aside{overflow:auto}
 <h3 id="lg">Lire les graphiques</h3>
 <ul>
 <li><b>Avance par cylindre</b> : lignes vertes = avance réelle des 6 cylindres ; tirets = consigne avant retrait ; pointillés = limite de cliquetis (le calculateur ne la connaît pas, il la découvre en la franchissant) ; points orange = cliquetis détectés.</li>
-<li><b>Retrait par cylindre</b> : à chaque cliquetis, retrait selon <code>id_iga_dec_knk_1__n</code> (3,0°, 3,4° sous 1000 tr/min), 12° au maximum (estimé), récupération 1,2°/s (estimée). Le cylindre 4 est réglé un peu plus sensible.</li>
+<li><b>Retrait par cylindre</b> : à chaque cliquetis, retrait selon <code>id_iga_dec_knk_1__n</code> (3,0°, 3,4° sous 1000 tr/min), 12° au maximum (estimé). Récupération réelle : après 10 à 16 combustions sans cliquetis (<code>id_iga_cycnr_tra_knk__n</code>), le cylindre récupère 0,122° à 0,009° par combustion selon le régime (<code>id_iga_inc_knk__n</code>). Le cylindre 4 est réglé un peu plus sensible.</li>
 <li><b>VANOS</b> : pointillés = consigne, trait plein = position réelle. La came suit avec un retard, beaucoup plus lent huile froide (eau sous 40 °C).</li>
 <li><b>Cartographies</b> : axe horizontal = régime, axe vertical = mg d'air par cylindre ; le cercle marque le point de fonctionnement. L'avance affichée est le mélange des cartos 98 et 91 selon l'adaptation octane ; le VANOS est affiché en degrés d'avance par rapport au repos (126°).</li>
 <li>Le régime est imposé, comme sur un banc. Le curseur d'octane règle le carburant réellement dans le réservoir (le calculateur, lui, ne le connaît pas).</li>
@@ -148,7 +148,7 @@ aside{overflow:auto}
 <tr><td><b>10 bis. Adaptation octane</b></td><td>Le calculateur ne connaît pas l'octane : il part de la carto 98 et glisse vers la 91 quand il détecte du cliquetis, puis remonte lentement.</td><td><code>part 98 : −4 % par cliquetis, +2 %/s sans cliquetis</code></td><td><span class="E">estimé</span><br>Stratégie réelle, vitesses estimées</td></tr>
 <tr><td><b>11. Avance de base</b></td><td>Lue dans les deux vraies cartographies du 430056 (régime × mg d'air), avec interpolation bilinéaire entre les cases, puis mélangée selon l'adaptation.</td><td><code>avance = part98 × carto98(N, m) + (1 − part98) × carto91(N, m)</code></td><td><span class="R">réel</span><br>Tables réelles</td></tr>
 <tr><td><b>12. Corrections d'avance</b></td><td>Air chaud à forte charge : moins d'avance (risque de cliquetis). Moteur froid à charge partielle : un peu plus d'avance (combustion lente). Eau très chaude : moins d'avance. Plus ton réglage manuel.</td><td><code>air : −0,15°/°C au-dessus de 35 °C ; eau : jusqu'à +3° à froid, −0,3°/°C au-dessus de 105 °C ; + réglage</code></td><td><span class="E">estimé</span><br>Estimé</td></tr>
-<tr><td><b>13. Cliquetis</b></td><td>La limite de cliquetis est une propriété du moteur, que le calculateur ne connaît pas : il ne la découvre qu'en la franchissant. Chaque cylindre a sa propre limite (cyl 4 un peu plus sensible). À chaque cliquetis, retrait sur ce cylindre seul, puis récupération progressive.</td><td><code>limite = carto98 + 3 + 1,2 × (RON − 95) − (air chaud, eau chaude) + 14° à faible charge ; probabilité par combustion = sigmoïde((avance − limite) ÷ 0,6) ; retrait = id_iga_dec_knk_1__n (3,0–3,4°), max 12°, récupération 1,2°/s</code></td><td><span class="R">réel</span><br>Retrait réel ; limite, maximum et récupération estimés</td></tr>
+<tr><td><b>13. Cliquetis</b></td><td>La limite de cliquetis est une propriété du moteur, que le calculateur ne connaît pas : il ne la découvre qu'en la franchissant. Chaque cylindre a sa propre limite (cyl 4 un peu plus sensible). À chaque cliquetis, retrait sur ce cylindre seul, puis récupération progressive.</td><td><code>limite = carto98 + 3 + 1,2 × (RON − 95) − (air chaud, eau chaude) + 14° à faible charge ; probabilité par combustion = sigmoïde((avance − limite) ÷ 0,6) ; retrait = id_iga_dec_knk_1__n (3,0–3,4°), max 12° ; après id_iga_cycnr_tra_knk__n combustions sans cliquetis (10–16), récupération de id_iga_inc_knk__n par combustion (0,122–0,009°)</code></td><td><span class="R">réel</span><br>Retrait et récupération réels ; limite et maximum estimés</td></tr>
 <tr><td><b>14. VANOS</b></td><td>Consigne d'admission lue dans la vraie table (126° = repos), affichée en degrés d'avance. La came suit la consigne avec un retard (plus lent huile froide). L'échappement est encore estimé.</td><td><code>admission = 126 − table(N, m) ; échappement = 28 × cloche(N ; 2500 ; 1800) × (charge proche de 40 %) ; suivi : constante de temps 0,15 s (0,7 s sous 40 °C)</code></td><td><span class="R">réel</span><br>Admission réelle, échappement estimé</td></tr>
 <tr><td><b>—. Couple et puissance</b></td><td>Indicateurs de résultat, pas une fonction du calculateur : le couple suit la charge, baisse quand l'avance s'éloigne de l'optimum (MBT), gagne un peu avec un mélange riche, moins les frottements.</td><td><code>C = 300 × rl/86 × [1 − 0,0022 × (avance − MBT)²] × [1 + 0,3 × (1 − λ)] − (15 + 0,004 × N) ; MBT = carto98 + 5° ; P = C × N ÷ 9549 kW (× 1,36 ch)</code></td><td><span class="E">estimé</span><br>Modèle simplifié, calé ≈ 300 Nm</td></tr>
 </tbody></table></div>
@@ -163,6 +163,8 @@ aside{overflow:auto}
 <tr><td><code>ip_cam_sp_tco_1_in_pl__n__maf_iv</code></td><td>Consigne VANOS admission (moteur chaud)</td><td>16 régimes (600–6500 tr/min) × 12 charges (50–600 mg)</td><td>126° au repos (ralenti, faible charge), jusqu'à 96° (30° d'avance) vers 2000–3500 tr/min à forte charge, retour vers 126° au-dessus de 5500 tr/min à pleine charge</td></tr>
 <tr><td><code>id_maf_tab</code></td><td>Calibration du débitmètre : signal brut → débit d'air</td><td>256 valeurs (code 0–255)</td><td>0 à 1024 kg/h, courbe progressive ; ≈ 540 kg/h (code ≈ 213) à pleine charge 6000 tr/min</td></tr>
 <tr><td><code>id_iga_dec_knk_1__n</code></td><td>Retrait d'avance par cliquetis</td><td>6 régimes (992–4512 tr/min)</td><td>3,4° sous 1000 tr/min, puis 3,0°</td></tr>
+<tr><td><code>id_iga_inc_knk__n</code></td><td>Avance rendue par combustion après cliquetis</td><td>16 régimes (480–6240 tr/min), en °/seg</td><td>0,122° à 480 tr/min, 0,047° à 3000, 0,009° au-dessus de 6000. Par cylindre, cela fait ≈ 0,5°/s au ralenti, ≈ 1,2°/s vers 3000 tr/min, ≈ 0,5°/s à 6000 : récupération la plus rapide en milieu de plage</td></tr>
+<tr><td><code>id_iga_cycnr_tra_knk__n</code></td><td>Combustions sans cliquetis avant de commencer à rendre l'avance</td><td>4 régimes (704–4224 tr/min)</td><td>10, 12, 14, 16 : attente plus longue à haut régime</td></tr>
 </tbody></table></div>
 <p>La table 98 a été vérifiée case par case contre un copier-coller TunerPro. La 91 et la courbe de cliquetis ont été relevées sur capture d'écran.</p>
 
@@ -179,7 +181,7 @@ aside{overflow:auto}
 <div class="scroll"><table>
 <thead><tr><th>Élément</th><th>Valeur actuelle</th><th>Table à relever</th></tr></thead>
 <tbody>
-<tr><td>Récupération après cliquetis</td><td class="est">1,2°/s</td><td><code>id_iga_inc_knk__n</code>, <code>id_iga_cycnr_tra_knk__n</code></td></tr>
+
 <tr><td>Retrait maximum</td><td class="est">12°</td><td>constante <code>c_iga_…knk…</code></td></tr>
 <tr><td>Vitesse de l'adaptation octane</td><td class="est">−4 % par cliquetis, +2 %/s</td><td><code>ip_iga_aj_ron_91/98__n__maf</code> et constantes associées</td></tr>
 <tr><td>Consigne VANOS échappement ; variantes à froid (<code>tco_2</code>), au ralenti (<code>_is_</code>)</td><td class="est">formule</td><td><code>ip_cam_sp_tco_1_ex_pl__n__maf_iv</code>, <code>ip_cam_sp_tco_2_…</code>, <code>ip_cam_sp_…_is_…</code></td></tr>
@@ -213,8 +215,6 @@ aside{overflow:auto}
 <p><b>Autres tables repérées, pas encore relevées</b> (interprétations probables d'après les noms) :</p>
 <ul>
 <li><code>id_iga_dec_knk_2__n</code> : second pas de retrait, peut-être pour un cliquetis répété.</li>
-<li><code>id_iga_inc_knk__n</code> : pas de récupération de l'avance après cliquetis.</li>
-<li><code>id_iga_cycnr_tra_knk__n</code> : nombre de cycles (<code>cycnr</code>) sans cliquetis avant de rendre un pas.</li>
 <li><code>id_iga_tra_dec__n</code> / <code>id_iga_tra_inc__n</code> : réglages équivalents en transitoire (accélération, décélération).</li>
 <li><code>id_iga_egr_mon2__idx</code>, <code>id_iga_igc_mon2__idx</code>, <code>id_iga_lgrd_st_aj__n</code> : surveillance / diagnostic.</li>
 <li><code>ip_cam_sp_tco_2_…</code> (variante moteur froid), <code>ip_cam_sp_…_is_…</code> (ralenti), <code>ip_cam_sp_tco_1_ex_pl__n__maf_iv</code> (VANOS échappement).</li>
@@ -407,6 +407,12 @@ const mafCode=kgh=>{if(kgh<=MAFT[4])return 4*kgh/MAFT[4];let i=4;while(i<254&&MA
 // id_iga_dec_knk_1__n : retrait d'avance par cliquetis selon le régime (réel 430056)
 const KD_N=[992,1504,2048,2752,3488,4512],KD_V=[3.4,3.0,3.0,3.0,3.0,3.0];
 const knkDec=r=>{const[i,a]=idx(KD_N,r);return KD_V[i]*(1-a)+KD_V[i+1]*a};
+// id_iga_inc_knk__n : avance rendue par combustion (°/seg) ; id_iga_cycnr_tra_knk__n : combustions sans cliquetis avant de rendre (réels 430056)
+const KI_N=[480,800,992,1216,1504,1728,1984,2496,3008,3488,4000,4512,4992,5504,6016,6240],KI_V=[.122,.108,.095,.079,.067,.063,.057,.05,.047,.042,.038,.034,.031,.025,.009,.009];
+const KC_N=[704,1216,2208,4224],KC_V=[10,12,14,16];
+const c1=(A,V,r)=>{const[i,a]=idx(A,r);return V[i]*(1-a)+V[i+1]*a};
+const knkInc=r=>c1(KI_N,KI_V,r),knkCyc=r=>c1(KC_N,KC_V,r);
+let cnt=[99,99,99,99,99,99];
 let fac=1; // adaptation octane : 1 = carto 98, 0 = carto 91
 const advMix=(r,mg)=>fac*advMap(r,mg)+(1-fac)*adv91(r,mg);
 // ip_cam_sp_tco_1_in_pl__n__maf_iv : consigne VANOS admission réelle 430056 (°vil., 126 = repos)
@@ -464,8 +470,8 @@ function step(dt){
  const n=S.rpm/120*dt,kn=[],adv=[];
  for(let i=0;i<6;i++){
   const a=m.advT-ret[i],p=1/(1+Math.exp(-(a-(m.KL+SP[i]))/0.6)),pk=1-Math.pow(1-p,n);
-  if(Math.random()<pk){kc[i]++;kn.push(i);lastK=T;if(S.kr){ret[i]=Math.min(12,ret[i]+knkDec(S.rpm));fac=Math.max(0,fac-0.04)}}
-  else if(S.kr)ret[i]=Math.max(0,ret[i]-1.2*dt);
+  if(Math.random()<pk){kc[i]++;kn.push(i);lastK=T;cnt[i]=0;if(S.kr){ret[i]=Math.min(12,ret[i]+knkDec(S.rpm));fac=Math.max(0,fac-0.04)}}
+  else{const c0=cnt[i];cnt[i]+=n;const k=Math.max(0,cnt[i]-Math.max(c0,knkCyc(S.rpm)));if(S.kr)ret[i]=Math.max(0,ret[i]-knkInc(S.rpm)*k)}
   if(!S.kr)ret[i]=0;
   adv.push(m.advT-ret[i]);
  }
