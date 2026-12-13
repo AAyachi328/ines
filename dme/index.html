@@ -28,7 +28,7 @@ header p{margin:6px 0 0;max-width:70ch;opacity:.8;font-size:15px}
 </style>
 <header><div class="wrap">
 <h1>Banc moteur virtuel : <b>M54B30</b> et stratégies type MS43</h1>
-<p>Le régime est imposé, comme sur un banc. Tu bouges les curseurs, le calculateur recalcule la charge, l'injection, l'avance et le VANOS 20 fois par seconde. Les cartographies d'avance de base sont les vraies tables du 430056 (98 et 91 RON) ; les autres valeurs sont encore des estimations plausibles.</p>
+<p>Le régime est imposé, comme sur un banc. Tu bouges les curseurs, le calculateur recalcule la charge, l'injection, l'avance et le VANOS 20 fois par seconde. Les cartographies d'avance (98 et 91 RON), la consigne VANOS admission, la calibration du débitmètre et le retrait par cliquetis sont les vraies tables du 430056 ; les autres valeurs sont encore des estimations plausibles.</p>
 </div></header>
 
 <style>
@@ -104,7 +104,7 @@ canvas{display:block;width:100%}
 
 <div class="two">
 <section class="pn"><h2>Cartographie d'avance de base — réelle 430056</h2><canvas id="ma" style="height:220px"></canvas><p class="mut" style="font-size:13px;margin:6px 0 0">Mélange de ip_iga_ron_98_pl_ivvt et ip_iga_ron_91_pl_ivvt selon l'adaptation octane. Le calculateur ne connaît pas l'octane : trop de cliquetis le fait glisser vers la carto 91, puis il remonte lentement vers la 98. Axe vertical : mg d'air par cylindre.</p></section>
-<section class="pn"><h2>Cartographie VANOS admission</h2><canvas id="mv" style="height:220px"></canvas></section>
+<section class="pn"><h2>Cartographie VANOS admission — réelle 430056</h2><canvas id="mv" style="height:220px"></canvas><p class="mut" style="font-size:13px;margin:6px 0 0">ip_cam_sp_tco_1_in_pl__n__maf_iv : position de came de 126° (repos) à 96°. Affichée ici en degrés d'avance par rapport au repos (0 à 30°). Axe vertical : mg d'air par cylindre.</p></section>
 </div>
 
 <style>
@@ -142,6 +142,7 @@ canvas{display:block;width:100%}
 <tbody>
 <tr><td><code>ip_iga_ron_98_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 98</td><td>20 régimes (320–6500 tr/min) × 16 charges (50–700 mg d'air/cylindre)</td><td>De −9,8° (ralenti, pleine charge) à 35,6° (haut régime, faible charge)</td></tr>
 <tr><td><code>ip_iga_ron_91_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 91</td><td>Mêmes axes</td><td>Jusqu'à environ 11° de moins à forte charge (ex. 3000 tr/min, 500 mg : 12,4° contre 23,6°)</td></tr>
+<tr><td><code>ip_cam_sp_tco_1_in_pl__n__maf_iv</code></td><td>Consigne VANOS admission (moteur chaud)</td><td>16 régimes (600–6500 tr/min) × 12 charges (50–600 mg)</td><td>126° au repos (ralenti, faible charge), jusqu'à 96° (30° d'avance) vers 2000–3500 tr/min à forte charge, retour vers 126° au-dessus de 5500 tr/min à pleine charge</td></tr>
 <tr><td><code>id_maf_tab</code></td><td>Calibration du débitmètre : signal brut → débit d'air</td><td>256 valeurs (code 0–255)</td><td>0 à 1024 kg/h, courbe progressive ; ≈ 540 kg/h (code ≈ 207) à pleine charge 6000 tr/min</td></tr>
 <tr><td><code>id_iga_dec_knk_1__n</code></td><td>Retrait d'avance par cliquetis</td><td>6 régimes (992–4512 tr/min)</td><td>3,4° sous 1000 tr/min, puis 3,0°</td></tr>
 </tbody></table></div>
@@ -163,7 +164,7 @@ canvas{display:block;width:100%}
 <tr><td>Récupération après cliquetis</td><td class="est">1,2°/s</td><td><code>id_iga_inc_knk__n</code>, <code>id_iga_cycnr_tra_knk__n</code></td></tr>
 <tr><td>Retrait maximum</td><td class="est">12°</td><td>constante <code>c_iga_…knk…</code></td></tr>
 <tr><td>Vitesse de l'adaptation octane</td><td class="est">−4 % par cliquetis, +2 %/s</td><td><code>ip_iga_aj_ron_91/98__n__maf</code> et constantes associées</td></tr>
-<tr><td>Consignes VANOS admission / échappement</td><td class="est">formules</td><td>tables contenant <code>cam</code> / <code>vanos</code></td></tr>
+<tr><td>Consigne VANOS échappement ; variantes à froid (<code>tco_2</code>), au ralenti (<code>_is_</code>)</td><td class="est">formule</td><td><code>ip_cam_sp_tco_1_ex_pl__n__maf_iv</code>, <code>ip_cam_sp_tco_2_…</code>, <code>ip_cam_sp_…_is_…</code></td></tr>
 <tr><td>Injecteurs (débit, temps mort) ; tension du débitmètre (code ÷ 255 × 5 V, supposé)</td><td class="est">≈ 220 cm³/min, 0,75 ms à 14 V</td><td>constantes injecteurs</td></tr>
 <tr><td>Lambda de consigne, enrichissement à froid</td><td class="est">λ 0,88 à pleine charge, +45 % à 0 °C</td><td>tables <code>lam</code></td></tr>
 <tr><td>Pédale → papillon → pression collecteur, remplissage</td><td class="est">formules</td><td>tables pédale / papillon (<code>pvs</code>, <code>tps</code>)</td></tr>
@@ -273,7 +274,12 @@ const KD_N=[992,1504,2048,2752,3488,4512],KD_V=[3.4,3.0,3.0,3.0,3.0,3.0];
 const knkDec=r=>{const[i,a]=idx(KD_N,r);return KD_V[i]*(1-a)+KD_V[i+1]*a};
 let fac=1; // adaptation octane : 1 = carto 98, 0 = carto 91
 const advMix=(r,mg)=>fac*advMap(r,mg)+(1-fac)*adv91(r,mg);
-const vinMap=(r,rl)=>42*bell(r,2800,1700)*clamp(rl/100*1.4,0.2,1);
+// ip_cam_sp_tco_1_in_pl__n__maf_iv : consigne VANOS admission réelle 430056 (°vil., 126 = repos)
+const CAM_N=[600,1000,1200,1500,1600,2000,2500,3000,3500,3900,4100,4500,4800,5500,6000,6500];
+const CAM_M=[50,75,100,125,175,250,325,400,450,500,550,600];
+const CAM=[[126.0,126.0,125.62,124.88,123.0,118.88,113.25,106.5,105.0,104.25,104.25,104.25],[126.0,126.0,125.25,124.5,122.62,118.5,112.88,106.5,105.0,104.25,104.25,104.25],[126.0,125.62,124.88,124.12,122.25,118.12,112.5,105.75,104.25,103.5,103.5,103.5],[125.62,124.88,123.75,122.62,120.38,115.88,110.25,103.88,99.75,98.62,98.25,98.25],[125.25,124.5,123.38,121.88,119.25,114.75,109.5,102.75,98.62,97.5,97.12,97.12],[124.5,123.38,122.25,120.38,117.38,112.5,107.25,101.25,97.5,96.75,96.38,96.38],[123.38,122.25,120.75,118.88,114.38,107.62,102.0,98.25,97.12,96.38,96.0,96.0],[122.62,121.12,120.0,117.75,112.12,103.5,99.38,97.5,96.75,96.38,96.0,96.0],[121.12,119.62,117.75,116.25,111.0,102.0,99.0,98.25,97.5,97.12,96.75,96.75],[119.25,117.75,116.62,114.75,108.75,100.12,99.0,99.75,100.5,100.5,100.5,100.5],[118.12,116.25,114.75,112.88,105.0,99.75,99.38,101.62,102.38,102.75,102.75,102.75],[116.62,112.12,109.5,105.0,100.12,99.75,103.12,105.0,105.0,103.88,103.5,103.5],[116.25,111.75,107.25,102.38,99.38,100.12,105.0,109.5,110.25,110.25,110.25,110.25],[115.5,111.38,107.62,102.75,99.75,101.25,106.5,116.25,118.5,118.88,119.25,119.25],[115.12,112.12,109.5,107.25,100.88,102.0,108.0,119.25,122.62,123.38,123.75,123.75],[115.12,115.5,113.62,110.25,101.25,102.38,108.75,122.62,125.25,126.0,126.0,126.0]];
+const lut2=(NA,MA,T,r,mg)=>{const[i,a]=idx(NA,r),[j,b]=idx(MA,mg);return T[i][j]*(1-a)*(1-b)+T[i+1][j]*a*(1-b)+T[i][j+1]*(1-a)*b+T[i+1][j+1]*a*b};
+const vinMap=(r,mg)=>126-lut2(CAM_N,CAM_M,CAM,r,mg); // avance par rapport au repos, 0–30°
 const vexMap=(r,rl)=>28*bell(r,2500,1800)*clamp(1-Math.abs(rl/100-0.4)*2,0,1);
 
 const VC=0.4965e-3; // cylindrée unitaire m3
@@ -283,7 +289,7 @@ function model(S,vinA){
  const pr=Math.min(0.98,1-Math.exp(-eff*8/Math.sqrt(S.rpm/1000)));
  const map=1013*pr;
  let ve=0.78+0.17*bell(S.rpm,4200,2300);
- ve+=0.05*(vinA/42)*bell(S.rpm,3000,1800)-0.02*(vinA/42)*ss(5000,6500,S.rpm);
+ ve+=0.05*(vinA/30)*bell(S.rpm,3000,1800)-0.02*(vinA/30)*ss(5000,6500,S.rpm);
  ve*=0.85+0.15*pr;
  const tch=S.iat+(S.clt-S.iat)*0.12+273.15;
  const rho=map*100/(287*tch);
@@ -314,7 +320,7 @@ function read(){const S={};SL.forEach(([id,,,,,,u,d])=>{S[id]=+$(id).value;$('o_
 function step(dt){
  const S=read();
  const m=model(S,vinA);
- const vinT=S.van?vinMap(S.rpm,m.rl):0,vexT=S.van?vexMap(S.rpm,m.rl):0;
+ const vinT=S.van?vinMap(S.rpm,m.mair):0,vexT=S.van?vexMap(S.rpm,m.rl):0;
  const k=1-Math.exp(-dt/(S.clt<40?0.7:0.15));
  vinA+=(vinT-vinA)*k;vexA+=(vexT-vexA)*k;
  const n=S.rpm/120*dt,kn=[],adv=[];
@@ -393,9 +399,9 @@ function heat(id,fn,lo,hi,unit,r,ld,P,A){
  const cx=L+gw*clamp((r-X0)/(X1-X0),0,1),cy=8+gh*(1-clamp((ld-Y0)/(Y1-Y0),0,1));
  x.lineWidth=3;x.strokeStyle='#fff';x.beginPath();x.arc(cx,cy,8,0,7);x.stroke();
  x.lineWidth=1.5;x.strokeStyle='#111';x.beginPath();x.arc(cx,cy,10,0,7);x.stroke();
- const t=f(fn(r,rl),1)+unit;x.font='700 13px Inter,sans-serif';const tw=x.measureText(t).width;
+ const t=f(fn(r,ld),1)+unit;x.font='700 13px Inter,sans-serif';const tw=x.measureText(t).width;
  const tx=cx+14+tw>w?cx-14-tw:cx+14;x.fillStyle='#111';x.fillRect(tx-4,cy-10,tw+8,20);x.fillStyle='#fff';x.fillText(t,tx,cy+5);
- x.fillStyle=P.mut;x.font='12px Inter,sans-serif';x.fillText('charge rl ↑   régime →',L+4,h-6>0?20:20);
+ x.fillStyle=P.mut;x.font='12px Inter,sans-serif';x.fillText('charge ↑   régime →',L+4,20);
 }
 
 function render(){
@@ -420,12 +426,12 @@ function render(){
   ['11. Avance de base (mélange 98/91, régime × '+f(m.mair)+' mg)',f(m.advB,1)+'°'],
   ['12. Corrections : air '+f(m.cIat,1)+'°, eau '+f(m.cClt,1)+'°, réglage '+f(S.off,1)+'°',f(m.advT,1)+'°'],
   ['13. Retrait de cliquetis (moyenne des 6 cylindres)','−'+f(ret.reduce((s,v)=>s+v,0)/6,1)+'°'],
-  ['14. VANOS admission / échappement (consigne)',f(R.vinT,1)+'° / '+f(R.vexT,1)+'°']
+  ['14. VANOS admission (réel : position '+f(126-R.vinT,1)+'°) / échappement (estimé) — avance de came',f(R.vinT,1)+'° / '+f(R.vexT,1)+'°']
  ];
  $('ch').innerHTML=C.map(c=>`<div>${c[0]}</div><div>${c[1]}</div>`).join('');
  drawTrace(P);drawV(P);
  heat('ma',advMix,-17,36,'°',S.rpm,m.mair,P,{x0:320,x1:6500,y0:50,y1:700,yt:[100,400,700],yu:''});
- heat('mv',vinMap,0,42,'°',S.rpm,m.rl,P,{x0:500,x1:7000,y0:0,y1:100,yt:[0,50,100],yu:'%'});
+ heat('mv',vinMap,0,30,'°',S.rpm,m.mair,P,{x0:600,x1:6500,y0:50,y1:600,yt:[100,350,600],yu:''});
 }
 
 let last=performance.now(),acc=0;
