@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulateur DME M54</title>
+<meta name="claude:search" content="Simulateur interactif des stratégies de gestion d'un moteur essence six cylindres, inspiré d'un calculateur Siemens MS43. On règle le régime, la pédale, les températures, l'octane et l'avance, et l'on voit en direct la charge, l'injection, l'avance par cylindre, la régulation de cliquetis et le calage variable. Façon banc moteur, avec courbes en temps réel et cartographies.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2efe9,#11151a);--pn:light-dark(#fff,#1a2027);--ink:light-dark(#14181d,#e8ecf0);--mut:light-dark(#5a646e,#94a1ac);--line:light-dark(#dcd6cc,#2a323b);--acc:#ff6a1a;--air:light-dark(#0e8a80,#38c4b6);--warn:light-dark(#c4161c,#ff5a5f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",sans-serif;line-height:1.05;margin:0}
+h2{font-size:22px;margin-bottom:8px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.mut{color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--ink);color:var(--bg);padding:22px 0 18px}
+header h1{font-size:clamp(32px,5vw,50px)}
+header h1 b{color:var(--acc)}
+header p{margin:6px 0 0;max-width:70ch;opacity:.8;font-size:15px}
+</style>
+<header><div class="wrap">
+<h1>Banc moteur virtuel : <b>M54B30</b> et stratégies type MS43</h1>
+<p>Le régime est imposé, comme sur un banc. Tu bouges les curseurs, le calculateur recalcule la charge, l'injection, l'avance et le VANOS 20 fois par seconde. Les valeurs sont plausibles pour ce moteur, mais ce ne sont pas les vraies tables du 430056.</p>
+</div></header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;padding-top:16px;padding-bottom:16px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.pn{background:var(--pn);border:1px solid var(--line);border-radius:10px;padding:14px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin-bottom:12px;font-size:14px}
+.sl output{font-weight:600;font-variant-numeric:tabular-nums}
+.sl input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--acc)}
+.tg{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.tg input{width:22px;height:22px;accent-color:var(--acc)}
+.pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#hot{background:var(--acc);color:#fff;border-color:var(--acc)}
+</style>
+<main class="wrap">
+<aside class="pn">
+<h2>Commandes</h2>
+<div id="sl"></div>
+<label class="tg"><input type="checkbox" id="kr" checked> Régulation de cliquetis</label>
+<label class="tg"><input type="checkbox" id="van" checked> VANOS actif</label>
+<h2 style="margin-top:12px">Situations</h2>
+<div class="pre">
+<button data-p="ralenti">Ralenti</button>
+<button data-p="croisiere">Croisière</button>
+<button data-p="pleine">Pleine charge</button>
+<button data-p="froid">Démarrage à froid</button>
+<button data-p="cliquetis" id="hot">Provoquer le cliquetis</button>
+<button id="rz">Remettre les compteurs à zéro</button>
+</div>
+</aside>
+
+<div style="display:grid;gap:16px">
+<style>
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.kpi div{background:var(--pn);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi span{display:block;font-size:13px;color:var(--mut)}
+.kpi b{font:700 30px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.kpi b small{font-size:16px;color:var(--mut);margin-left:3px}
+#warn{display:none;background:var(--warn);color:#fff;border-radius:10px;padding:10px 14px;font-weight:600}
+canvas{display:block;width:100%}
+</style>
+<div class="kpi" id="kpi"></div>
+<div id="warn">Cliquetis non corrigé : sur un vrai moteur, pistons et segments sont en danger.</div>
+
+<section class="pn">
+<h2>Avance à l'allumage, cylindre par cylindre (10 dernières secondes)</h2>
+<canvas id="tr" style="height:280px"></canvas>
+<p class="mut" style="font-size:13px;margin:6px 0 0">Points orange : cliquetis détecté. Le calculateur ne connaît pas la limite de cliquetis : il ne la découvre qu'en la franchissant, puis il retire de l'avance au seul cylindre concerné et la rend petit à petit.</p>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.cyl{display:grid;grid-template-columns:3.5em 1fr 9.5em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.bar{height:14px;background:var(--bg);border-radius:7px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)}
+.cyl span{font-variant-numeric:tabular-nums;text-align:end}
+</style>
+<div class="two">
+<section class="pn">
+<h2>Retrait d'avance par cylindre</h2>
+<div id="cyl"></div>
+<p class="mut" style="font-size:13px;margin:8px 0 0">À chaque cliquetis, le calculateur retire 3° (12° au maximum), puis rend 1,2° par seconde. Le cylindre 4 est réglé un peu plus sensible, comme un cylindre qui chauffe davantage.</p>
+</section>
+<section class="pn">
+<h2>VANOS : consigne et position réelle</h2>
+<canvas id="vt" style="height:190px"></canvas>
+<p class="mut" style="font-size:13px;margin:6px 0 0">La came suit sa consigne avec un retard. Huile froide (eau sous 40 °C) : elle réagit beaucoup plus lentement.</p>
+</section>
+</div>
+
+<div class="two">
+<section class="pn"><h2>Cartographie d'avance de base</h2><canvas id="ma" style="height:220px"></canvas></section>
+<section class="pn"><h2>Cartographie VANOS admission</h2><canvas id="mv" style="height:220px"></canvas></section>
+</div>
+
+<style>
+.ch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;font-size:15px}
+.ch div:nth-child(odd){color:var(--mut)}
+.ch div:nth-child(even){font-weight:600;font-variant-numeric:tabular-nums;text-align:end}
+</style>
+<section class="pn">
+<h2>La chaîne de calcul, étape par étape</h2>
+<div class="ch" id="ch"></div>
+</section>
+</div>
+</main>
+
+<div hidden id="pal"><i style="color:var(--ink)"></i><i style="color:var(--mut)"></i><i style="color:var(--line)"></i><i style="color:var(--acc)"></i><i style="color:var(--air)"></i><i style="color:var(--pn)"></i></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const bell=(x,c,w)=>Math.exp(-(((x-c)/w)**2));
+const ss=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const f=(x,d=0)=>x.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});
+
+const SL=[
+ ['rpm','Régime',700,7000,50,3000,'tr/min',0],
+ ['ped',"Pédale d'accélérateur",0,100,1,35,'%',0],
+ ['iat','Température air admission',-10,60,1,25,'°C',0],
+ ['clt','Température eau',0,115,1,90,'°C',0],
+ ['ubat','Tension batterie',11,15,0.1,14,'V',1],
+ ['oct',"Indice d'octane",91,100,1,98,'RON',0],
+ ['off','Avance ajoutée (ton réglage)',-6,10,0.5,0,'°',1]
+];
+const DEF={};SL.forEach(s=>DEF[s[0]]=s[5]);
+$('sl').innerHTML=SL.map(([id,l,mi,ma,st,v])=>`<label class="sl"><span>${l}</span><output id="o_${id}"></output><input type="range" id="${id}" min="${mi}" max="${ma}" step="${st}" value="${v}"></label>`).join('');
+
+const PR={
+ ralenti:{rpm:750,ped:0},
+ croisiere:{rpm:2500,ped:20},
+ pleine:{rpm:4500,ped:100},
+ froid:{rpm:1200,ped:8,clt:10,iat:5},
+ cliquetis:{rpm:4000,ped:100,oct:95,iat:50,off:8}
+};
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{
+ const p=Object.assign({},DEF,PR[b.dataset.p]);
+ SL.forEach(([id])=>$(id).value=p[id]);
+ $('kr').checked=true;$('van').checked=true;
+}));
+
+// Cartographies (fonctions continues, lues comme des tables)
+const advMap=(r,rl)=>{const l=clamp(rl/100,0,1);return 6+26*Math.pow(1-l,0.8)*Math.min(1,r/3000)+10*Math.min(r,6000)/6000};
+const vinMap=(r,rl)=>42*bell(r,2800,1700)*clamp(rl/100*1.4,0.2,1);
+const vexMap=(r,rl)=>28*bell(r,2500,1800)*clamp(1-Math.abs(rl/100-0.4)*2,0,1);
+
+const VC=0.4965e-3; // cylindrée unitaire m3
+function model(S,vinA){
+ const thr=S.ped===0?2.5:2+98*Math.pow(S.ped/100,1.25);
+ const eff=0.03+0.97*Math.pow(thr/100,1.5);
+ const pr=Math.min(0.98,1-Math.exp(-eff*8/Math.sqrt(S.rpm/1000)));
+ const map=1013*pr;
+ let ve=0.78+0.17*bell(S.rpm,4200,2300);
+ ve+=0.05*(vinA/42)*bell(S.rpm,3000,1800)-0.02*(vinA/42)*ss(5000,6500,S.rpm);
+ ve*=0.85+0.15*pr;
+ const tch=S.iat+(S.clt-S.iat)*0.12+273.15;
+ const rho=map*100/(287*tch);
+ const mair=ve*rho*VC*1e6;
+ const rl=mair/(1.293*VC*1e6)*100;
+ const maf=mair*6*S.rpm/120/1000;
+ const lam=1-0.12*ss(65,85,rl);
+ const wu=S.clt<70?1+0.45*(70-S.clt)/70:1;
+ const mf=mair/(14.7*lam)*wu;
+ const dead=0.75*Math.pow(14/S.ubat,1.6);
+ const ti=mf/2.72+dead;
+ const duty=ti/(120000/S.rpm)*100;
+ const advB=advMap(S.rpm,rl);
+ const l=clamp(rl/100,0,1);
+ const cIat=-0.15*Math.max(0,S.iat-35)*ss(40,80,rl);
+ const cClt=(S.clt<60?3*(60-S.clt)/60*(1-l):0)-(S.clt>105?0.3*(S.clt-105):0);
+ const advT=advB+S.off+cIat+cClt;
+ const KL=advB+3+(S.oct-95)*1.2-0.07*Math.max(0,S.iat-25)*l-0.12*Math.max(0,S.clt-95)*l+14*(1-ss(40,85,rl));
+ return {thr,map,ve,mair,rl,maf,lam,wu,mf,dead,ti,duty,advB,cIat,cClt,advT,KL};
+}
+
+const SP=[0.4,-0.6,0.2,-1.0,0.6,0];
+let ret=[0,0,0,0,0,0],kc=[0,0,0,0,0,0],vinA=0,vexA=0,hist=[],T=0,lastK=-99,R=null;
+$('rz').addEventListener('click',()=>{kc=[0,0,0,0,0,0]});
+
+function read(){const S={};SL.forEach(([id,,,,,,u,d])=>{S[id]=+$(id).value;$('o_'+id).textContent=f(S[id],d)+' '+u});S.kr=$('kr').checked;S.van=$('van').checked;return S}
+
+function step(dt){
+ const S=read();
+ const m=model(S,vinA);
+ const vinT=S.van?vinMap(S.rpm,m.rl):0,vexT=S.van?vexMap(S.rpm,m.rl):0;
+ const k=1-Math.exp(-dt/(S.clt<40?0.7:0.15));
+ vinA+=(vinT-vinA)*k;vexA+=(vexT-vexA)*k;
+ const n=S.rpm/120*dt,kn=[],adv=[];
+ for(let i=0;i<6;i++){
+  const a=m.advT-ret[i],p=1/(1+Math.exp(-(a-(m.KL+SP[i]))/0.6)),pk=1-Math.pow(1-p,n);
+  if(Math.random()<pk){kc[i]++;kn.push(i);lastK=T;if(S.kr)ret[i]=Math.min(12,ret[i]+3)}
+  else if(S.kr)ret[i]=Math.max(0,ret[i]-1.2*dt);
+  if(!S.kr)ret[i]=0;
+  adv.push(m.advT-ret[i]);
+ }
+ const am=adv.reduce((s,x)=>s+x,0)/6;
+ const mbt=m.advB+5;
+ const fa=Math.max(0.5,1-0.0022*(am-mbt)**2);
+ const tq=Math.max(0,300*(m.rl/86)*fa*(1+0.3*(1-m.lam))-(15+0.004*S.rpm));
+ T+=dt;
+ hist.push({t:T,adv,advT:m.advT,KL:m.KL,kn,vinT,vinA,vexT,vexA});
+ while(hist.length&&hist[0].t<T-10)hist.shift();
+ return {S,m,adv,tq,kw:tq*S.rpm/9549,vinT,vexT};
+}
+
+function pal(){const c=[...$('pal').children].map(e=>getComputedStyle(e).color);return{ink:c[0],mut:c[1],line:c[2],acc:c[3],air:c[4],pn:c[5]}}
+function cv(id){const c=$(id),r=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);x.clearRect(0,0,w,h);return[x,w,h]}
+
+function axes(x,w,h,L,B,ymax,yst,unit,P){
+ x.font='12px Inter,sans-serif';x.strokeStyle=P.line;x.fillStyle=P.mut;x.lineWidth=1;
+ for(let v=0;v<=ymax;v+=yst){const y=12+(h-12-B)*(1-v/ymax);x.beginPath();x.moveTo(L,y);x.lineTo(w-8,y);x.stroke();x.fillText(v+unit,2,y+4)}
+}
+
+function drawTrace(P){
+ const [x,w,h]=cv('tr');const L=36,B=20,ym=50;
+ axes(x,w,h,L,B,ym,10,'°',P);
+ const X=t=>L+(w-8-L)*(1-(T-t)/10),Y=v=>12+(h-12-B)*(1-clamp(v,0,ym)/ym);
+ x.fillStyle=P.mut;x.fillText('−10 s',L,h-4);x.fillText('maintenant',w-80,h-4);
+ const line=(get,col,wd,dash)=>{x.beginPath();x.setLineDash(dash||[]);x.strokeStyle=col;x.lineWidth=wd;hist.forEach((p,i)=>{const px=X(p.t),py=Y(get(p));i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();x.setLineDash([])};
+ line(p=>p.KL,P.mut,1.5,[2,4]);
+ line(p=>p.advT,P.ink,1.5,[6,4]);
+ for(let i=0;i<6;i++){x.globalAlpha=0.75;line(p=>p.adv[i],P.air,1.6);x.globalAlpha=1}
+ x.fillStyle=P.acc;
+ hist.forEach(p=>p.kn.forEach(i=>{x.beginPath();x.arc(X(p.t),Y(p.adv[i]),4,0,7);x.fill()}));
+ const q=hist[hist.length-1];if(!q)return;
+ x.font='600 12px Inter,sans-serif';
+ const lab=(t,v,c,dy)=>{x.fillStyle=c;const tw=x.measureText(t).width;x.fillText(t,Math.max(L+4,w-12-tw),Y(v)+dy)};
+ const lo=Math.min(...q.adv);
+ const kAbove=q.KL>=q.advT;
+ lab('limite de cliquetis',q.KL,P.mut,kAbove?-6:14);
+ lab('consigne avant retrait',q.advT,P.ink,kAbove?14:-6);
+ if(q.advT-lo>1.5)lab('avance réelle',lo,P.air,14);
+}
+
+function drawV(P){
+ const [x,w,h]=cv('vt');const L=36,B=8,ym=45;
+ axes(x,w,h,L,B,ym,15,'°',P);
+ const X=t=>L+(w-8-L)*(1-(T-t)/10),Y=v=>12+(h-12-B)*(1-clamp(v,0,ym)/ym);
+ const line=(get,col,dash)=>{x.beginPath();x.setLineDash(dash||[]);x.strokeStyle=col;x.lineWidth=2;hist.forEach((p,i)=>{const px=X(p.t),py=Y(get(p));i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();x.setLineDash([])};
+ line(p=>p.vinT,P.acc,[5,4]);line(p=>p.vinA,P.acc);
+ line(p=>p.vexT,P.air,[5,4]);line(p=>p.vexA,P.air);
+ const q=hist[hist.length-1];if(!q)return;
+ x.font='600 12px Inter,sans-serif';
+ const ya=Y(q.vinA),ye=Y(q.vexA),sep=Math.abs(ya-ye)<16;
+ x.fillStyle=P.acc;x.fillText('admission (pointillé : consigne)',L+6,(sep&&ya>ye?ya+14:ya-6));
+ x.fillStyle=P.air;x.fillText('échappement',L+6,(sep&&ye>=ya?ye+14:ye-6));
+}
+
+function heat(id,fn,max,unit,r,rl,P){
+ const [x,w,h]=cv(id);const L=34,B=22,nx=36,ny=18,gw=w-8-L,gh=h-8-B;
+ for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
+  const rr=500+6500*(i+0.5)/nx,ll=100*(1-(j+0.5)/ny),v=clamp(fn(rr,ll)/max,0,1);
+  x.fillStyle=`hsl(${200-185*v} 75% ${38+18*v}%)`;
+  x.fillRect(L+gw*i/nx,8+gh*j/ny,gw/nx+0.6,gh/ny+0.6);
+ }
+ x.font='12px Inter,sans-serif';x.fillStyle=P.mut;
+ [1000,3000,5000,7000].forEach(v=>{const px=L+gw*(v-500)/6500;x.fillText(f(v),Math.min(px-12,w-36),h-6)});
+ [0,50,100].forEach(v=>x.fillText(v+'%',2,8+gh*(1-v/100)+4));
+ const cx=L+gw*clamp((r-500)/6500,0,1),cy=8+gh*(1-clamp(rl,0,100)/100);
+ x.lineWidth=3;x.strokeStyle='#fff';x.beginPath();x.arc(cx,cy,8,0,7);x.stroke();
+ x.lineWidth=1.5;x.strokeStyle='#111';x.beginPath();x.arc(cx,cy,10,0,7);x.stroke();
+ const t=f(fn(r,rl),1)+unit;x.font='700 13px Inter,sans-serif';const tw=x.measureText(t).width;
+ const tx=cx+14+tw>w?cx-14-tw:cx+14;x.fillStyle='#111';x.fillRect(tx-4,cy-10,tw+8,20);x.fillStyle='#fff';x.fillText(t,tx,cy+5);
+ x.fillStyle=P.mut;x.font='12px Inter,sans-serif';x.fillText('charge rl ↑   régime →',L+4,h-6>0?20:20);
+}
+
+function render(){
+ if(!R)return;const {S,m,adv,tq,kw}=R,P=pal();
+ const K=[['Couple',f(tq),'Nm'],['Puissance',f(kw*1.36),'ch'],['Charge rl',f(m.rl),'%'],['Débit d\'air',f(m.maf,1),'g/s'],['Injection ti',f(m.ti,2),'ms'],['Avance moy.',f(adv.reduce((s,v)=>s+v,0)/6,1),'°'],['Lambda',f(m.lam,2),'']];
+ $('kpi').innerHTML=K.map(k=>`<div><span>${k[0]}</span><b>${k[1]}<small>${k[2]}</small></b></div>`).join('');
+ $('warn').style.display=(!S.kr&&T-lastK<2)?'block':'none';
+ $('cyl').innerHTML=ret.map((r,i)=>`<div class="cyl"><b>Cyl ${i+1}</b><div class="bar"><i style="width:${r/12*100}%"></i></div><span>−${f(r,1)}° · ${kc[i]} cliq.</span></div>`).join('');
+ const C=[
+  ['1. Pédale → ouverture du papillon motorisé',f(m.thr,1)+' %'],
+  ['2. Pression dans le collecteur',f(m.map)+' hPa'],
+  ['3. Taux de remplissage (avec effet VANOS)',f(m.ve*100,1)+' %'],
+  ['4. Masse d\'air par cylindre et par cycle',f(m.mair,1)+' mg'],
+  ['5. Charge relative rl (ce que mesure le débitmètre, ramené à un cylindre)',f(m.rl,1)+' %'],
+  ['6. Lambda de consigne (enrichi à pleine charge)',f(m.lam,2)],
+  ['7. Enrichissement moteur froid',(m.wu>1?'+'+f((m.wu-1)*100)+' %':'aucun')],
+  ['8. Masse de carburant à injecter',f(m.mf,2)+' mg'],
+  ['9. Temps d\'injection ti, dont temps mort injecteur '+f(m.dead,2)+' ms',f(m.ti,2)+' ms'],
+  ['10. Rapport cyclique injecteur',f(m.duty)+' %'],
+  ['11. Avance de base lue dans la cartographie',f(m.advB,1)+'°'],
+  ['12. Corrections : air '+f(m.cIat,1)+'°, eau '+f(m.cClt,1)+'°, réglage '+f(S.off,1)+'°',f(m.advT,1)+'°'],
+  ['13. Retrait de cliquetis (moyenne des 6 cylindres)','−'+f(ret.reduce((s,v)=>s+v,0)/6,1)+'°'],
+  ['14. VANOS admission / échappement (consigne)',f(R.vinT,1)+'° / '+f(R.vexT,1)+'°']
+ ];
+ $('ch').innerHTML=C.map(c=>`<div>${c[0]}</div><div>${c[1]}</div>`).join('');
+ drawTrace(P);drawV(P);
+ heat('ma',advMap,45,'°',S.rpm,m.rl,P);
+ heat('mv',vinMap,42,'°',S.rpm,m.rl,P);
+}
+
+let last=performance.now(),acc=0;
+function loop(now){
+ acc+=Math.min(0.25,(now-last)/1000);last=now;
+ while(acc>=0.05){R=step(0.05);acc-=0.05}
+ render();requestAnimationFrame(loop);
+}
+R=step(0.05);render();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
