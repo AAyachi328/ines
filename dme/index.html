@@ -29,7 +29,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 </style>
 <header>
 <h1>Banc virtuel <b>M54B30</b> · MS43 430056</h1>
-<p>Tables réelles : avance 98/91, VANOS admission, papillon, débitmètre, régulation de cliquetis. Le reste est estimé.</p>
+<p>Toutes les tables sont lues directement dans ton binaire 430056 avec l'XDF : avance, cliquetis, VANOS, papillon, débitmètre, injection. Seule la physique du moteur est estimée.</p>
 <button id="ob">Récapitulatif</button>
 </header>
 
@@ -89,9 +89,9 @@ aside{overflow:auto}
 </div>
 </div>
 
-<div class="col" style="grid-template-rows:minmax(0,1fr) minmax(0,1fr) minmax(0,1.15fr)">
+<div class="col" style="grid-template-rows:minmax(0,.9fr) minmax(0,.9fr) minmax(0,1.35fr)">
 <section class="pn"><h2>Avance de base — réelle (98/91)</h2><div class="cw"><canvas id="ma"></canvas></div></section>
-<section class="pn"><h2>VANOS admission — réel</h2><div class="cw"><canvas id="mv"></canvas></div></section>
+<section class="pn"><h2>VANOS admission — réel (chaud, charge partielle)</h2><div class="cw"><canvas id="mv"></canvas></div></section>
 <section class="pn"><h2 style="display:flex;justify-content:space-between;align-items:center">Chaîne de calcul <button id="cd" style="min-height:24px;font-size:11.5px">Détails</button></h2><div class="ch" id="ch"></div></section>
 </div>
 </main>
@@ -121,8 +121,9 @@ aside{overflow:auto}
 <h3 id="lg">Lire les graphiques</h3>
 <ul>
 <li><b>Avance par cylindre</b> : lignes vertes = avance réelle des 6 cylindres ; tirets = consigne avant retrait ; pointillés = limite de cliquetis (le calculateur ne la connaît pas, il la découvre en la franchissant) ; points orange = cliquetis détectés.</li>
-<li><b>Retrait par cylindre</b> : à chaque cliquetis, retrait selon <code>id_iga_dec_knk_1__n</code> (3,0°, 3,4° sous 1000 tr/min), 12° au maximum (estimé). Récupération réelle : après 10 à 16 combustions sans cliquetis (<code>id_iga_cycnr_tra_knk__n</code>), le cylindre récupère 0,122° à 0,009° par combustion selon le régime (<code>id_iga_inc_knk__n</code>). Le cylindre 4 est réglé un peu plus sensible.</li>
-<li><b>VANOS</b> : pointillés = consigne, trait plein = position réelle. La came suit avec un retard, beaucoup plus lent huile froide (eau sous 40 °C).</li>
+<li><b>Adaptation octane</b> : quand le retrait moyen des 6 cylindres atteint 6° (<code>c_iga_mv_knk_ron</code>, interprétation), le calculateur glisse de la carto 98 vers la 91 ; il remonte lentement sans cliquetis.</li>
+<li><b>Retrait par cylindre</b> : à chaque cliquetis, retrait selon <code>id_iga_dec_knk_1__n</code> (3,0°, 3,4° sous 1000 tr/min), 12° au maximum (<code>c_iga_knk_ad_max</code>, réel). Récupération réelle : après 10 à 16 combustions sans cliquetis (<code>id_iga_cycnr_tra_knk__n</code>), le cylindre récupère 0,122° à 0,009° par combustion selon le régime (<code>id_iga_inc_knk__n</code>). Le cylindre 4 est réglé un peu plus sensible.</li>
+<li><b>VANOS</b> : pointillés = consigne, trait plein = position réelle, en degrés de décalage par rapport au repos (admission 126°, échappement −105°). La consigne vient de la carte pleine charge, ralenti ou charge partielle selon la situation, mélange moteur chaud / froid selon la température d'eau. La came suit avec un retard, plus lent huile froide (estimé).</li>
 <li><b>Cartographies</b> : axe horizontal = régime, axe vertical = mg d'air par cylindre ; le cercle marque le point de fonctionnement. L'avance affichée est le mélange des cartos 98 et 91 selon l'adaptation octane ; le VANOS est affiché en degrés d'avance par rapport au repos (126°).</li>
 <li>Le régime est imposé, comme sur un banc. Le curseur d'octane règle le carburant réellement dans le réservoir (le calculateur, lui, ne le connaît pas).</li>
 </ul>
@@ -130,43 +131,50 @@ aside{overflow:auto}
 <p>Le simulateur part d'un modèle pédagogique dont les valeurs sont remplacées, une à une, par celles relevées dans le calculateur Siemens MS43, logiciel 430056, avec TunerPro.</p>
 
 <h3 id="cc">La chaîne de calcul en détail</h3>
-<p>À chaque pas de 50 ms, le simulateur refait ce calcul dans l'ordre, comme un calculateur. Origine : <span class="R">réel</span> = table du 430056, <span class="P">physique</span> = loi physique ou définition, <span class="E">estimé</span> = valeur plausible à remplacer.</p>
+<p>À chaque pas de 50 ms, le simulateur refait ce calcul dans l'ordre, comme un calculateur. Origine : <span class="R">réel</span> = table lue dans ton binaire 430056, <span class="P">physique</span> = loi physique ou définition, <span class="E">estimé</span> = modèle ou valeur plausible.</p>
 <div class="scroll"><table>
 <thead><tr><th>Étape</th><th>Ce qui se passe</th><th>Calcul</th><th>Origine</th></tr></thead>
 <tbody>
-<tr><td><b>0. Signal débitmètre</b></td><td>Le débitmètre à film chaud envoie une tension ; le calculateur la numérise en un code 0–255 et lit le débit (kg/h) dans <code>id_maf_tab</code>, en interpolant entre deux cases. Le simulateur fait le chemin inverse : il part du débit calculé et affiche le code et la tension que verrait le calculateur.</td><td><code>débit = id_maf_tab[code] ; tension ≈ code ÷ 255 × 5 V</code></td><td><span class="R">réel</span><br>Table réelle ; conversion code → tension supposée</td></tr>
-<tr><td><b>1. Pédale → papillon</b></td><td>Avec un papillon motorisé, la pédale n'ouvre pas directement le papillon : le calculateur lit une consigne d'ouverture selon la pédale et le régime. Sous ≈ 15 % de pédale à bas régime, la consigne est nulle : c'est la régulation de ralenti qui fournit l'air.</td><td><code>consigne = ip_tps_sp_pvs__pvs__n(pédale, N) ; papillon % = max(2,5 ; consigne ÷ 81 × 100)</code></td><td><span class="R">réel</span><br>Table réelle ; échelle et air de ralenti supposés</td></tr>
-<tr><td><b>2. Pression collecteur</b></td><td>Le papillon freine l'air, le moteur l'aspire : la pression dans le collecteur résulte de cet équilibre. À ouverture égale, plus le régime monte, plus le moteur aspire et plus la pression baisse.</td><td><code>section = 0,03 + 0,97 × papillon^1,5 ; p = 1013 × (1 − e^(−8 × section ÷ √(N/1000))) hPa, au plus 98 %</code></td><td><span class="E">estimé</span><br>Modèle simplifié</td></tr>
-<tr><td><b>3. Taux de remplissage</b></td><td>Part du cylindre réellement remplie par rapport à son volume. Il culmine vers 4200 tr/min (accord d'admission), gagne jusqu'à 5 % avec le VANOS avancé vers 3000 tr/min, et baisse à faible pression (gaz brûlés restants).</td><td><code>VE = [0,78 + 0,17 × cloche(N ; 4200 ; 2300)] + 0,05 × (avance came/30) × cloche(N ; 3000 ; 1800) − 0,02 × (avance came/30) × [haut régime] ; × (0,85 + 0,15 × p/1013)</code></td><td><span class="E">estimé</span><br>Estimé</td></tr>
-<tr><td><b>4. Masse d'air par cylindre</b></td><td>Loi des gaz parfaits : la masse d'air dépend de la pression, de la température de la charge (l'air se réchauffe un peu au contact du moteur) et du volume d'un cylindre.</td><td><code>ρ = p ÷ (287 × T) ; T = T air + 12 % × (T eau − T air) ; m = VE × ρ × 0,4965 L</code></td><td><span class="P">physique</span><br>Physique</td></tr>
-<tr><td><b>5. Charge relative rl</b></td><td>Grandeur de référence des calculateurs Bosch / Siemens : l'air aspiré rapporté à un cylindre rempli d'air à 0 °C et 1013 hPa. Les cartographies du MS43 utilisent directement la masse en mg (étape 4).</td><td><code>rl = m ÷ (1,293 kg/m³ × 0,4965 L) × 100 %</code></td><td><span class="P">physique</span><br>Définition</td></tr>
-<tr><td><b>6. Lambda de consigne</b></td><td>λ = 1 : mélange stœchiométrique (catalyseur). À forte charge, le calculateur enrichit pour refroidir la chambre et protéger les pistons.</td><td><code>λ = 1 − 0,12 × transition(rl de 65 à 85 %) → 0,88 à pleine charge</code></td><td><span class="E">estimé</span><br>Estimé (tables lam)</td></tr>
-<tr><td><b>7. Enrichissement à froid</b></td><td>Moteur froid, une partie de l'essence se dépose sur les parois : il faut en injecter davantage.</td><td><code>+45 % × (70 − T eau) ÷ 70 sous 70 °C</code></td><td><span class="E">estimé</span><br>Estimé</td></tr>
-<tr><td><b>8. Masse de carburant</b></td><td>Il faut 14,7 g d'air pour brûler 1 g d'essence ; on divise par λ pour enrichir ou appauvrir.</td><td><code>carburant = m ÷ (14,7 × λ) × enrichissement</code></td><td><span class="P">physique</span><br>Physique</td></tr>
-<tr><td><b>9. Temps d'injection ti</b></td><td>Durée d'ouverture de l'injecteur : la masse à injecter divisée par son débit, plus un temps mort (l'injecteur met du temps à s'ouvrir, d'autant plus que la tension batterie est basse).</td><td><code>ti = carburant ÷ 2,72 mg/ms + 0,75 × (14/U)^1,6 ms</code></td><td><span class="E">estimé</span><br>Débit (≈ 220 cm³/min) et temps mort estimés</td></tr>
-<tr><td><b>10. Rapport cyclique</b></td><td>Part du temps d'un cycle (2 tours) pendant laquelle l'injecteur est ouvert. Au-delà de 80–85 %, l'injecteur est trop petit.</td><td><code>rapport = ti ÷ (120 000 ÷ N)</code></td><td><span class="P">physique</span><br>Physique</td></tr>
-<tr><td><b>10 bis. Adaptation octane</b></td><td>Le calculateur ne connaît pas l'octane : il part de la carto 98 et glisse vers la 91 quand il détecte du cliquetis, puis remonte lentement.</td><td><code>part 98 : −4 % par cliquetis, +2 %/s sans cliquetis</code></td><td><span class="E">estimé</span><br>Stratégie réelle, vitesses estimées</td></tr>
-<tr><td><b>11. Avance de base</b></td><td>Lue dans les deux vraies cartographies du 430056 (régime × mg d'air), avec interpolation bilinéaire entre les cases, puis mélangée selon l'adaptation.</td><td><code>avance = part98 × carto98(N, m) + (1 − part98) × carto91(N, m)</code></td><td><span class="R">réel</span><br>Tables réelles</td></tr>
-<tr><td><b>12. Corrections d'avance</b></td><td>Air chaud à forte charge : moins d'avance (risque de cliquetis). Moteur froid à charge partielle : un peu plus d'avance (combustion lente). Eau très chaude : moins d'avance. Plus ton réglage manuel.</td><td><code>air : −0,15°/°C au-dessus de 35 °C ; eau : jusqu'à +3° à froid, −0,3°/°C au-dessus de 105 °C ; + réglage</code></td><td><span class="E">estimé</span><br>Estimé</td></tr>
-<tr><td><b>13. Cliquetis</b></td><td>La limite de cliquetis est une propriété du moteur, que le calculateur ne connaît pas : il ne la découvre qu'en la franchissant. Chaque cylindre a sa propre limite (cyl 4 un peu plus sensible). À chaque cliquetis, retrait sur ce cylindre seul, puis récupération progressive.</td><td><code>limite = carto98 + 3 + 1,2 × (RON − 95) − (air chaud, eau chaude) + 14° à faible charge ; probabilité par combustion = sigmoïde((avance − limite) ÷ 0,6) ; retrait = id_iga_dec_knk_1__n (3,0–3,4°), max 12° ; après id_iga_cycnr_tra_knk__n combustions sans cliquetis (10–16), récupération de id_iga_inc_knk__n par combustion (0,122–0,009°)</code></td><td><span class="R">réel</span><br>Retrait et récupération réels ; limite et maximum estimés</td></tr>
-<tr><td><b>14. VANOS</b></td><td>Consigne d'admission lue dans la vraie table (126° = repos), affichée en degrés d'avance. La came suit la consigne avec un retard (plus lent huile froide). L'échappement est encore estimé.</td><td><code>admission = 126 − table(N, m) ; échappement = 28 × cloche(N ; 2500 ; 1800) × (charge proche de 40 %) ; suivi : constante de temps 0,15 s (0,7 s sous 40 °C)</code></td><td><span class="R">réel</span><br>Admission réelle, échappement estimé</td></tr>
-<tr><td><b>—. Couple et puissance</b></td><td>Indicateurs de résultat, pas une fonction du calculateur : le couple suit la charge, baisse quand l'avance s'éloigne de l'optimum (MBT), gagne un peu avec un mélange riche, moins les frottements.</td><td><code>C = 300 × rl/86 × [1 − 0,0022 × (avance − MBT)²] × [1 + 0,3 × (1 − λ)] − (15 + 0,004 × N) ; MBT = carto98 + 5° ; P = C × N ÷ 9549 kW (× 1,36 ch)</code></td><td><span class="E">estimé</span><br>Modèle simplifié, calé ≈ 300 Nm</td></tr>
+<tr><td><b>0. Signal débitmètre</b></td><td>Le débitmètre envoie une tension, numérisée en code 0–255 ; le calculateur lit le débit (kg/h) dans <code>id_maf_tab</code>. Le simulateur fait le chemin inverse et affiche le code que verrait le calculateur.</td><td><code>débit = id_maf_tab[code]</code></td><td><span class="R">réel</span></td></tr>
+<tr><td><b>1. Pédale → papillon</b></td><td>La pédale (0–100 %) est convertie en 0–78 °PVS, puis le calculateur lit la consigne d'ouverture du papillon selon la pédale et le régime. Sous ≈ 15 °PVS à bas régime, consigne nulle : la régulation de ralenti fournit l'air.</td><td><code>°PVS = pédale × 0,78 ; consigne = ip_tps_sp_pvs__pvs__n(°PVS, N) ; papillon % = max(2,5 ; consigne ÷ 81 × 100)</code></td><td><span class="R">réel</span></td></tr>
+<tr><td><b>2. Pression collecteur</b></td><td>Équilibre entre le papillon qui freine l'air et le moteur qui l'aspire.</td><td><code>section = 0,03 + 0,97 × papillon^1,5 ; p = 1013 × (1 − e^(−8 × section ÷ √(N/1000)))</code></td><td><span class="E">estimé</span></td></tr>
+<tr><td><b>3. Taux de remplissage</b></td><td>Part du cylindre réellement remplie : maximum vers 4200 tr/min, +5 % avec l'admission avancée vers 3000 tr/min, −4 % d'EGR interne avec l'échappement décalé à faible charge.</td><td><code>VE = [0,78 + 0,17 × cloche(N ; 4200 ; 2300)] + gain VANOS adm. ; × (0,85 + 0,15 × p/1013) × (1 − 0,04 × décalage éch./21 × (1 − p/1013))</code></td><td><span class="E">estimé</span></td></tr>
+<tr><td><b>4. Masse d'air par cylindre</b></td><td>Loi des gaz parfaits. C'est l'axe « mg/stk » de presque toutes les cartographies du MS43.</td><td><code>ρ = p ÷ (287 × T) ; T = T air + 12 % × (T eau − T air) ; m = VE × ρ × 0,4965 L</code></td><td><span class="P">physique</span></td></tr>
+<tr><td><b>5. Charge relative rl</b></td><td>Air aspiré rapporté à un cylindre rempli à 0 °C et 1013 hPa (référence Bosch / Siemens).</td><td><code>rl = m ÷ (1,293 × 0,4965 L) × 100 %</code></td><td><span class="P">physique</span></td></tr>
+<tr><td><b>6. Détection pleine charge</b></td><td>Le calculateur passe en mode pleine charge quand la pédale dépasse un seuil qui dépend du régime (≈ 45 °PVS à 600 tr/min, 66,5 au-dessus de 1600), si l'eau est au moins à 72 °C. Le VANOS a son propre seuil, un peu plus haut (≈ 70 °PVS).</td><td><code>pleine charge = °PVS ≥ id_pvs_fl__n(N) et T eau ≥ c_tco_min_fl (72 °C) ; VANOS : °PVS ≥ id_pvs_fl_ivvt__n(N)</code></td><td><span class="R">réel</span></td></tr>
+<tr><td><b>7. Temps d'injection de base</b></td><td>Le MS43 ne calcule pas le carburant à partir d'un lambda : il lit directement un temps d'injection selon le régime et la masse d'air (≈ 0,019 ms/mg à faible charge, 0,023 à forte charge : enrichissement progressif déjà inclus).</td><td><code>ti base = ip_ti_tco_1_pl_ivvt_1__n__maf(N, m)</code></td><td><span class="R">réel</span></td></tr>
+<tr><td><b>8. Enrichissements</b></td><td>Pleine charge : +8 à +22 % selon le régime, pour refroidir la chambre et protéger le catalyseur. Moteur froid : estimé.</td><td><code>× (1 + ip_ti_fl__n(N)) si pleine charge ; × (1 + 0,2 × (70 − T eau)/70) sous 70 °C</code></td><td><span class="R">réel</span></td></tr>
+<tr><td><b>9. Temps mort injecteur</b></td><td>L'injecteur met du temps à s'ouvrir, d'autant plus que la tension est basse : 0,77 ms à 12 V, 0,51 ms à 14 V, 0,34 ms à 16 V.</td><td><code>+ ip_ti_add_dly__vb(U)</code></td><td><span class="R">réel</span></td></tr>
+<tr><td><b>10. ti total et rapport cyclique</b></td><td>Durée totale d'ouverture, et part du temps d'un cycle (2 tours) où l'injecteur est ouvert.</td><td><code>rapport = ti ÷ (120 000 ÷ N)</code></td><td><span class="P">physique</span></td></tr>
+<tr><td><b>11. Lambda résultant</b></td><td>Déduit du carburant injecté. Le débit de l'injecteur n'est pas dans la calibration : il est calé pour donner λ = 1 à 3000 tr/min et 250 mg. Résultat : λ ≈ 0,85 à pleine charge.</td><td><code>carburant = (ti − temps mort) × débit ; λ = m ÷ (14,7 × carburant)</code></td><td><span class="E">estimé</span></td></tr>
+<tr><td><b>12. Adaptation octane</b></td><td>Le calculateur ne connaît pas l'octane : il glisse de la carto 98 vers la 91 quand le retrait moyen atteint 6° (interprétation de c_iga_mv_knk_ron), et remonte lentement.</td><td><code>part 98 : −25 %/s si retrait moyen ≥ 6° ; +2 %/s sans cliquetis</code></td><td><span class="E">estimé</span></td></tr>
+<tr><td><b>13. Avance de base</b></td><td>Mélange des deux cartographies réelles selon l'adaptation, interpolées comme dans le calculateur.</td><td><code>avance = part98 × ip_iga_ron_98(N, m) + (1 − part98) × ip_iga_ron_91(N, m)</code></td><td><span class="R">réel</span></td></tr>
+<tr><td><b>14. Corrections d'avance</b></td><td>Air chaud à forte charge : moins d'avance ; moteur froid à charge partielle : un peu plus ; eau très chaude : moins ; plus ton réglage.</td><td><code>air : −0,15°/°C au-dessus de 35 °C ; eau : jusqu'à +3° à froid, −0,3°/°C au-dessus de 105 °C</code></td><td><span class="E">estimé</span></td></tr>
+<tr><td><b>15. Cliquetis</b></td><td>Limite propre au moteur (simulée), découverte en la franchissant. Retrait sur le cylindre qui cogne, attente, puis récupération par petits pas.</td><td><code>retrait id_iga_dec_knk_1__n (3,0–3,375°), max 12° (c_iga_knk_ad_max) ; après id_iga_cycnr_tra_knk__n combustions (10–16), + id_iga_inc_knk__n par combustion (0,122–0,009°)</code></td><td><span class="R">réel</span></td></tr>
+<tr><td><b>16. VANOS</b></td><td>Trois jeux de consignes : charge partielle (carte régime × charge), pleine charge (courbe selon le régime), ralenti (petite carte). Chacun existe en version moteur chaud (tco_1) et froid (tco_2), mélangées par ip_fac_cam_sp_… : 100 % « froid » sous ≈ 30 °C, 0 % à 85 °C. La came suit avec un retard (estimé).</td><td><code>consigne = tco_1 + fac(T eau) × (tco_2 − tco_1) ; admission : décalage = 126 − consigne ; échappement : décalage = consigne + 105</code></td><td><span class="R">réel</span></td></tr>
+<tr><td><b>— Couple et puissance</b></td><td>Résultat, pas une fonction du calculateur.</td><td><code>C = 300 × rl/86 × [1 − 0,0022 × (avance − MBT)²] × [1 + 0,3 × (1 − λ)] − (15 + 0,004 × N)</code></td><td><span class="E">estimé</span></td></tr>
 </tbody></table></div>
 
 <h3 id="vr">Valeurs réelles du 430056</h3>
+<p>Lues directement dans <code>MS430056_Logger_EWSSignatur_CHK5off_Partial.bin</code> avec l'XDF <code>MS430056_64kb_Final_Eng</code> (auteur Daniel_F., 2015), par un petit lecteur d'XDF : valeurs exactes, pleine résolution (ex. 9,75° et non 9,8° arrondi à l'écran).</p>
 <div class="scroll"><table>
-<thead><tr><th>Table</th><th>Rôle</th><th>Format</th><th>Ce qu'on y voit</th></tr></thead>
+<thead><tr><th>Table</th><th>Rôle</th><th>Format</th><th>Valeurs</th></tr></thead>
 <tbody>
-<tr><td><code>ip_iga_ron_98_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 98</td><td>20 régimes (320–6500 tr/min) × 16 charges (50–700 mg d'air/cylindre)</td><td>De −9,8° (ralenti, pleine charge) à 35,6° (haut régime, faible charge)</td></tr>
-<tr><td><code>ip_iga_ron_91_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 91</td><td>Mêmes axes</td><td>Jusqu'à environ 11° de moins à forte charge (ex. 3000 tr/min, 500 mg : 12,4° contre 23,6°)</td></tr>
-<tr><td><code>ip_tps_sp_pvs__pvs__n</code></td><td>Consigne du papillon motorisé selon la pédale</td><td>12 positions de pédale (1–78) × 12 régimes (96–6496 tr/min)</td><td>0 à 81 (81 = grand ouvert, atteint en fin de course). Rien sous ≈ 15 % de pédale à bas régime (le ralenti est géré à part) ; à mi-course, moins d'ouverture au-dessus de 3500 tr/min (ex. pédale 37,5 : 52,5 sous 2000 tr/min, 40 au-dessus de 3500)</td></tr>
-<tr><td><code>ip_cam_sp_tco_1_in_pl__n__maf_iv</code></td><td>Consigne VANOS admission (moteur chaud)</td><td>16 régimes (600–6500 tr/min) × 12 charges (50–600 mg)</td><td>126° au repos (ralenti, faible charge), jusqu'à 96° (30° d'avance) vers 2000–3500 tr/min à forte charge, retour vers 126° au-dessus de 5500 tr/min à pleine charge</td></tr>
-<tr><td><code>id_maf_tab</code></td><td>Calibration du débitmètre : signal brut → débit d'air</td><td>256 valeurs (code 0–255)</td><td>0 à 1024 kg/h, courbe progressive ; ≈ 540 kg/h (code ≈ 213) à pleine charge 6000 tr/min</td></tr>
-<tr><td><code>id_iga_dec_knk_1__n</code></td><td>Retrait d'avance par cliquetis</td><td>6 régimes (992–4512 tr/min)</td><td>3,4° sous 1000 tr/min, puis 3,0°</td></tr>
-<tr><td><code>id_iga_inc_knk__n</code></td><td>Avance rendue par combustion après cliquetis</td><td>16 régimes (480–6240 tr/min), en °/seg</td><td>0,122° à 480 tr/min, 0,047° à 3000, 0,009° au-dessus de 6000. Par cylindre, cela fait ≈ 0,5°/s au ralenti, ≈ 1,2°/s vers 3000 tr/min, ≈ 0,5°/s à 6000 : récupération la plus rapide en milieu de plage</td></tr>
-<tr><td><code>id_iga_cycnr_tra_knk__n</code></td><td>Combustions sans cliquetis avant de commencer à rendre l'avance</td><td>4 régimes (704–4224 tr/min)</td><td>10, 12, 14, 16 : attente plus longue à haut régime</td></tr>
+<tr><td><code>ip_iga_ron_98_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 98</td><td>20 régimes × 16 charges (mg)</td><td>−9,75° à 35,625°</td></tr>
+<tr><td><code>ip_iga_ron_91_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 91</td><td>Mêmes axes</td><td>−16,875° à 35,625° ; jusqu'à ≈ 11° de moins à forte charge</td></tr>
+<tr><td><code>id_iga_dec_knk_1__n / id_iga_inc_knk__n / id_iga_cycnr_tra_knk__n</code></td><td>Retrait, récupération et attente après cliquetis</td><td>Courbes selon le régime</td><td>3,0–3,375° ; 0,122–0,009° par combustion ; 10–16 combustions</td></tr>
+<tr><td><code>c_iga_knk_ad_max / c_iga_mv_knk_ron</code></td><td>Retrait maximum / seuil de bascule 98→91 (interprété)</td><td>Constantes</td><td>−12° / −6°</td></tr>
+<tr><td><code>ip_tps_sp_pvs__pvs__n</code></td><td>Consigne du papillon motorisé</td><td>12 pédales × 12 régimes</td><td>0 à 81 °TPS</td></tr>
+<tr><td><code>id_maf_tab</code></td><td>Calibration du débitmètre</td><td>256 valeurs</td><td>0 à 1024 kg/h</td></tr>
+<tr><td><code>ip_ti_tco_1_pl_ivvt_1__n__maf</code></td><td>Temps d'injection de base</td><td>16 régimes × 12 charges (35–700 mg)</td><td>0,59 à 16,87 ms</td></tr>
+<tr><td><code>ip_ti_fl__n</code></td><td>Enrichissement pleine charge</td><td>Courbe selon le régime</td><td>+7,8 % à +22,3 % (plus fort au ralenti et au-dessus de 6000 tr/min)</td></tr>
+<tr><td><code>ip_ti_add_dly__vb</code></td><td>Temps mort des injecteurs selon la tension</td><td>8 tensions</td><td>4,44 ms sous 6 V, 0,77 ms à 12 V, 0,51 ms à 14 V, 0,04 ms à 25 V</td></tr>
+<tr><td><code>id_pvs_fl__n / id_pvs_fl_ivvt__n / c_tco_min_fl</code></td><td>Seuils de pleine charge (injection / VANOS) et température minimale</td><td>Courbes selon le régime, constante</td><td>45 → 66,5 °PVS ; 50 → 70 °PVS ; 72 °C</td></tr>
+<tr><td><code>ip_cam_sp_tco_1/2_in/ex_pl__n__maf_iv</code></td><td>Consignes VANOS charge partielle, chaud / froid</td><td>16 régimes × 12 charges</td><td>Admission 126° → 96° (chaud) / 89,6° (froid) ; échappement −105° → −84°</td></tr>
+<tr><td><code>ip_cam_sp_tco_1/2_in/ex_fl__n</code></td><td>Consignes VANOS pleine charge</td><td>Courbes selon le régime</td><td>Admission jusqu'à 91,5° (chaud) / 85,5° (froid) vers 2500 tr/min, 126° à 6500 ; échappement −103,5° à −85,9°</td></tr>
+<tr><td><code>ip_cam_sp_tco_1/2_in/ex_is__n__maf_iv</code></td><td>Consignes VANOS ralenti</td><td>6 régimes × 6 charges</td><td>Admission 126° → 104,25° ; échappement −105° → −92,6°</td></tr>
+<tr><td><code>ip_fac_cam_sp_in/ex_pl/is__tco__tco_st</code></td><td>Mélange chaud / froid du VANOS</td><td>8 × 8 températures</td><td>1 (froid) sous ≈ 30 °C → 0 (chaud) à 84,75 °C</td></tr>
 </tbody></table></div>
-<p>La table 98 a été vérifiée case par case contre un copier-coller TunerPro. La 91 et la courbe de cliquetis ont été relevées sur capture d'écran.</p>
 
 <h3 id="st">Ce que les tables apprennent sur la stratégie BMW</h3>
 <ul>
@@ -179,16 +187,16 @@ aside{overflow:auto}
 
 <h3 id="es">Ce qui reste estimé</h3>
 <div class="scroll"><table>
-<thead><tr><th>Élément</th><th>Valeur actuelle</th><th>Table à relever</th></tr></thead>
+<thead><tr><th>Élément</th><th>Valeur actuelle</th><th>Pourquoi</th></tr></thead>
 <tbody>
-
-<tr><td>Retrait maximum</td><td class="est">12°</td><td>constante <code>c_iga_…knk…</code></td></tr>
-<tr><td>Vitesse de l'adaptation octane</td><td class="est">−4 % par cliquetis, +2 %/s</td><td><code>ip_iga_aj_ron_91/98__n__maf</code> et constantes associées</td></tr>
-<tr><td>Consigne VANOS échappement ; variantes à froid (<code>tco_2</code>), au ralenti (<code>_is_</code>)</td><td class="est">formule</td><td><code>ip_cam_sp_tco_1_ex_pl__n__maf_iv</code>, <code>ip_cam_sp_tco_2_…</code>, <code>ip_cam_sp_…_is_…</code></td></tr>
-<tr><td>Injecteurs (débit, temps mort) ; tension du débitmètre (code ÷ 255 × 5 V, supposé)</td><td class="est">≈ 220 cm³/min, 0,75 ms à 14 V</td><td>constantes injecteurs</td></tr>
-<tr><td>Lambda de consigne, enrichissement à froid</td><td class="est">λ 0,88 à pleine charge, +45 % à 0 °C</td><td>tables <code>lam</code></td></tr>
-<tr><td>Papillon → pression collecteur, remplissage ; air de ralenti (2,5 %) ; unité exacte de la consigne papillon (supposée : 81 = 100 %)</td><td class="est">formules</td><td>pas de table directe (modèle physique)</td></tr>
-<tr><td>Limite de cliquetis, couple, frottements</td><td class="est">modèle physique simplifié</td><td>pas dans le calculateur (propriété du moteur)</td></tr>
+<tr><td>Pression collecteur, taux de remplissage, effet du VANOS sur le remplissage</td><td class="est">modèle physique simplifié</td><td>Propriétés du moteur, pas dans le calculateur (le MS43 mesure l'air au débitmètre)</td></tr>
+<tr><td>Débit des injecteurs (pour calculer λ)</td><td class="est">calé pour λ = 1 à 3000 tr/min, 250 mg</td><td>Absent de la calibration ; la table de ti l'intègre déjà</td></tr>
+<tr><td>Enrichissement moteur froid</td><td class="est">+20 % à 0 °C</td><td>Tables candidates : <code>ip_ti_fac_tco__tco</code>, <code>ip_ti_tco_ch__tco</code> (rôle à confirmer)</td></tr>
+<tr><td>Corrections d'avance air / eau</td><td class="est">formules</td><td>Tables non relevées</td></tr>
+<tr><td>Vitesse de l'adaptation octane</td><td class="est">−25 %/s, +2 %/s</td><td>À trouver au désassemblage</td></tr>
+<tr><td>Vitesse de la came VANOS</td><td class="est">0,15 s (0,7 s à froid)</td><td>Dépend de l'hydraulique</td></tr>
+<tr><td>Échelle pédale (0–100 % → 0–78 °PVS), air de ralenti 2,5 %</td><td class="est">hypothèses</td><td>À confirmer</td></tr>
+<tr><td>Limite de cliquetis, couple, frottements</td><td class="est">modèle simplifié</td><td>Propriétés du moteur</td></tr>
 </tbody></table></div>
 
 <h3 id="me">Méthode et pièges rencontrés</h3>
@@ -212,16 +220,22 @@ aside{overflow:auto}
 <li>Ce n'est pas l'écart entre les cartos 98 et 91 (3500 tr/min, 375 mg : écart 9,8°, table −23,6°), ni une avance plancher commune (carto + table : +1,2° en 98 contre −5,6° en 91).</li>
 <li><b>Hypothèse</b> : limite de retrait de la régulation / adaptation du cliquetis, propre à chaque carburant (<code>aj</code> = adjustment). À confirmer en désassemblant le code qui lit ces adresses, ou auprès de la communauté MS4X.</li>
 </ul>
+<p><b>Constantes relevées, rôle à confirmer</b> (°CRK) :</p>
+<ul>
+<li><code>c_iga_knk_ad_max_ron</code> = −15,0° : peut-être le retrait maximum quand l'adaptation est passée sur le 91 (12° + 3°).</li>
+<li><code>c_iga_mv_knk_ron</code> = −6,0° : interprété dans le simulateur comme seuil de retrait moyen déclenchant la bascule 98 → 91 (<code>mv</code> = mean value ?). Hypothèse.</li>
+<li><code>c_iga_max_ad</code> = −3,0°, <code>c_iga_min_ad</code> = −1,5°, <code>c_iga_inc_ad</code> = 1,5° : bornes et pas d'une adaptation d'avance (peut-être une adaptation mémorisée par cylindre, par pas de 1,5° entre −1,5° et −3°).</li>
+</ul>
 <p><b>Autres tables repérées, pas encore relevées</b> (interprétations probables d'après les noms) :</p>
 <ul>
 <li><code>id_iga_dec_knk_2__n</code> : second pas de retrait, peut-être pour un cliquetis répété.</li>
 <li><code>id_iga_tra_dec__n</code> / <code>id_iga_tra_inc__n</code> : réglages équivalents en transitoire (accélération, décélération).</li>
 <li><code>id_iga_egr_mon2__idx</code>, <code>id_iga_igc_mon2__idx</code>, <code>id_iga_lgrd_st_aj__n</code> : surveillance / diagnostic.</li>
-<li><code>ip_cam_sp_tco_2_…</code> (variante moteur froid), <code>ip_cam_sp_…_is_…</code> (ralenti), <code>ip_cam_sp_tco_1_ex_pl__n__maf_iv</code> (VANOS échappement).</li>
 <li><code>ip_tps_sp_st_pvs__pvs_av</code> : consigne papillon au démarrage (pédale 0 / 35 / 50 / 90 → 0 / 0 / 15 / 70).</li>
 <li><code>ip_tps_sp_pvs_add_low_n__n_dif__</code> : ouverture ajoutée à bas régime, d'autant plus grande que le régime est sous sa consigne (écart −1216 → +1,25 à +6,5 ; écart +32 → 0) ; le second axe (−20 à 240) reste à identifier.</li>
 <li><code>ldp_id_maf_tab_1/_2</code> : probablement variantes ou corrections de la courbe du débitmètre.</li>
-<li>Pour les tables VANOS : <code>sp</code> = consigne, <code>in</code>/<code>ex</code> = admission/échappement, <code>tco_1</code>/<code>tco_2</code> = variantes selon la température d'eau.</li>
+<li>Noms VANOS : <code>sp</code> = consigne, <code>in</code>/<code>ex</code> = admission/échappement, <code>tco_1</code>/<code>tco_2</code> = moteur chaud/froid (déduit du mélange), <code>pl</code>/<code>fl</code>/<code>is</code> = charge partielle/pleine charge/ralenti.</li>
+<li>Injection : <code>ip_ti_tco_1_is_ivvt__n__maf</code> (ti au ralenti), <code>ip_ti_tco_1_pl_ivvt_2__n__maf</code> (identique à la _1 dans ce fichier), <code>ip_ti_fac_tco__tco</code> (0 à 30 °C → 1 à 85 °C), <code>ip_ti_tco_ch__tco</code> (0,58 à −12 °C → 0,10 à 80 °C ; <code>ch</code> = chauffe catalyseur ?).</li>
 </ul>
 
 <h3 id="ex">Extraire le bloc de calibration d'un dump 512 Ko</h3>
@@ -340,7 +354,7 @@ $('sl').innerHTML=SL.map(([id,l,mi,ma,st,v])=>`<label class="sl"><span>${l}</spa
 
 const PR={
  ralenti:{rpm:750,ped:0},
- croisiere:{rpm:2500,ped:20},
+ croisiere:{rpm:2500,ped:30},
  pleine:{rpm:4500,ped:100},
  froid:{rpm:1200,ped:8,clt:10,iat:5},
  cliquetis:{rpm:4000,ped:100,oct:95,iat:50,off:8}
@@ -351,100 +365,56 @@ document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>
  $('kr').checked=true;$('van').checked=true;
 }));
 
-// Cartographies (fonctions continues, lues comme des tables)
-// Cartographie réelle du 430056 : ip_iga_ron_98_pl_ivvt__n__maf (régime × mg d'air/cylindre → °vilebrequin)
-const IGN_N=[320,600,900,1000,1200,1500,1600,2000,2250,2500,3000,3500,3900,4100,4500,4800,5100,5500,6000,6500];
-const IGN_M=[50,75,100,125,175,250,300,325,350,375,400,450,500,550,600,700];
-const IGN=[
-[9.8,9.8,10.1,10.1,9.8,6.4,3.4,2.2,1.5,0.8,1.1,0.0,-1.5,-3.8,-6.0,-9.8],
-[9.8,9.8,10.1,10.1,9.8,6.4,4.5,3.8,3.8,3.8,4.1,3.4,1.9,0.0,-1.5,-4.9],
-[11.2,12.4,13.1,13.1,12.8,10.9,9.4,8.6,8.2,7.9,7.1,6.4,5.6,4.5,2.6,-0.4],
-[12.4,14.6,15.4,15.8,15.0,13.1,11.6,10.9,10.1,9.8,9.4,8.6,7.9,6.4,4.9,1.9],
-[14.6,16.9,18.0,18.4,18.0,16.1,14.6,14.2,14.2,14.2,14.2,13.5,12.0,9.8,7.9,4.1],
-[18.0,22.5,22.9,22.9,22.1,21.0,20.2,19.5,19.1,18.8,18.0,16.9,16.1,14.6,12.8,8.2],
-[18.8,23.2,24.4,24.0,23.2,21.8,21.0,20.6,20.6,20.6,20.2,19.1,17.2,16.1,14.2,9.8],
-[21.0,26.2,27.4,27.0,26.6,25.9,25.9,25.5,24.8,24.0,22.5,21.0,20.2,18.8,17.2,13.9],
-[21.8,27.4,28.5,28.9,28.1,27.4,27.0,26.2,25.5,25.1,24.4,22.9,21.8,20.2,18.8,15.8],
-[22.5,28.5,29.6,30.0,29.2,27.8,26.6,25.9,25.5,25.1,24.8,23.6,22.5,21.4,20.2,17.6],
-[24.8,30.4,31.5,31.9,31.5,29.2,27.8,27.0,26.6,26.2,25.5,24.4,23.6,22.1,20.6,18.4],
-[27.8,31.9,33.0,33.0,32.6,30.0,28.5,28.1,28.1,27.8,27.4,25.5,24.4,22.9,21.8,19.5],
-[30.0,33.0,33.8,33.8,32.6,31.1,29.6,28.9,28.5,28.1,27.4,25.9,24.8,23.2,22.1,19.9],
-[31.5,33.8,34.1,34.5,33.8,32.2,30.4,29.6,29.2,28.9,28.1,26.6,25.5,24.4,23.6,21.4],
-[33.0,34.5,34.9,34.9,34.1,32.6,31.1,30.0,28.9,28.1,27.4,26.2,24.8,24.0,23.2,21.0],
-[33.8,34.9,35.2,35.2,34.5,31.9,30.4,30.0,29.2,28.9,28.1,26.6,25.5,24.8,23.6,21.8],
-[33.8,34.9,35.2,35.6,34.5,32.6,31.1,30.4,29.2,28.5,28.1,26.6,25.9,25.1,24.0,21.8],
-[33.8,34.9,35.2,35.6,34.9,32.6,30.8,30.0,28.9,28.1,27.8,26.6,25.9,24.8,23.6,21.4],
-[33.8,34.9,35.2,35.2,34.9,33.4,31.9,31.1,30.0,29.6,28.9,27.8,26.6,25.5,24.8,22.5],
-[33.8,34.9,35.2,34.9,34.5,33.4,32.2,31.5,30.8,30.4,29.6,28.1,27.0,26.2,25.1,22.9]];
-// ip_iga_ron_91_pl_ivvt__n__maf (mêmes axes)
-const IGN91=[
-[9.8,9.8,10.1,10.5,9.0,4.9,0.4,-1.9,-4.1,-5.6,-6.4,-9.8,-11.6,-13.1,-14.6,-16.9],
-[9.8,9.8,10.1,9.8,8.6,4.5,-0.4,-3.0,-4.5,-6.0,-6.8,-9.4,-11.6,-13.1,-14.6,-16.1],
-[11.2,12.4,12.8,12.4,11.2,7.1,2.6,0.8,-1.9,-3.4,-4.5,-6.4,-8.2,-9.8,-10.9,-12.4],
-[12.4,13.9,14.2,13.9,12.8,9.0,4.5,2.6,0.0,-1.5,-3.0,-5.2,-7.1,-8.2,-9.8,-11.6],
-[14.6,16.9,17.6,17.6,15.8,10.9,6.8,4.9,3.4,1.5,0.0,-2.2,-4.1,-5.6,-6.8,-7.9],
-[18.0,21.0,21.0,20.6,19.1,14.6,9.8,8.2,6.0,4.1,2.6,0.4,-1.1,-1.9,-3.4,-5.2],
-[18.8,23.2,24.4,24.0,22.1,17.6,13.9,12.0,10.1,8.6,7.1,4.9,3.0,1.9,0.4,-1.9],
-[21.0,26.2,27.4,27.0,26.6,22.5,18.4,16.1,14.2,12.0,10.5,8.2,6.4,4.5,3.4,0.8],
-[21.8,27.4,28.5,28.9,28.1,24.4,20.2,18.0,16.1,14.6,13.5,11.2,9.4,7.9,6.0,3.4],
-[22.5,28.5,29.6,30.0,29.2,25.5,19.1,17.6,16.9,16.1,15.4,13.1,11.2,9.8,8.2,5.2],
-[24.8,30.4,31.5,31.9,31.1,25.1,21.4,19.9,18.8,17.2,15.8,13.9,12.4,10.9,9.4,6.4],
-[27.8,31.9,33.0,33.0,31.9,25.1,21.8,20.2,19.1,18.0,17.2,15.4,13.9,12.8,11.6,8.6],
-[30.0,33.0,33.8,33.8,33.4,25.5,23.2,22.9,22.1,21.4,19.9,18.4,16.5,14.6,13.1,10.1],
-[31.5,33.8,34.1,34.5,33.8,27.0,24.8,24.4,23.6,23.2,22.1,20.2,18.4,16.9,15.4,11.6],
-[33.0,34.5,34.9,34.9,34.1,27.0,25.1,24.4,23.6,22.9,22.5,20.6,19.5,18.0,16.5,13.1],
-[33.8,34.9,35.2,35.2,34.5,28.5,25.9,24.8,24.0,23.2,22.5,21.4,20.2,19.1,17.6,13.9],
-[33.8,34.9,35.2,35.6,34.5,31.1,28.1,27.0,25.9,25.1,24.4,22.9,21.4,19.9,18.4,15.4],
-[33.8,34.9,35.2,35.6,34.9,32.6,30.0,28.5,27.4,25.9,24.8,22.5,21.4,20.6,19.5,17.2],
-[33.8,34.9,35.2,35.2,34.9,33.4,31.5,30.0,28.5,27.0,25.9,24.0,22.1,21.0,19.9,18.0],
-[33.8,34.9,35.2,34.9,34.5,33.4,31.9,30.8,29.6,28.5,27.0,24.8,23.6,22.9,21.8,19.9]];
+const D={"ign98":{"x":[49.998,75.008,99.997,125.007,175.005,249.992,299.991,325.001,349.989,374.999,400.009,450.008,500.006,550.005,600.003,700.0],"y":[320.0,600.0,900.0,1000.0,1200.0,1500.0,1600.0,2000.0,2250.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5100.0,5500.0,6000.0,6500.0],"z":[[9.75,9.75,10.125,10.125,9.75,6.375,3.375,2.25,1.5,0.75,1.125,0.0,-1.5,-3.75,-6.0,-9.75],[9.75,9.75,10.125,10.125,9.75,6.375,4.5,3.75,3.75,3.75,4.125,3.375,1.875,0.0,-1.5,-4.875],[11.25,12.375,13.125,13.125,12.75,10.875,9.375,8.625,8.25,7.875,7.125,6.375,5.625,4.5,2.625,-0.375],[12.375,14.625,15.375,15.75,15.0,13.125,11.625,10.875,10.125,9.75,9.375,8.625,7.875,6.375,4.875,1.875],[14.625,16.875,18.0,18.375,18.0,16.125,14.625,14.25,14.25,14.25,14.25,13.5,12.0,9.75,7.875,4.125],[18.0,22.5,22.875,22.875,22.125,21.0,20.25,19.5,19.125,18.75,18.0,16.875,16.125,14.625,12.75,8.25],[18.75,23.25,24.375,24.0,23.25,21.75,21.0,20.625,20.625,20.625,20.25,19.125,17.25,16.125,14.25,9.75],[21.0,26.25,27.375,27.0,26.625,25.875,25.875,25.5,24.75,24.0,22.5,21.0,20.25,18.75,17.25,13.875],[21.75,27.375,28.5,28.875,28.125,27.375,27.0,26.25,25.5,25.125,24.375,22.875,21.75,20.25,18.75,15.75],[22.5,28.5,29.625,30.0,29.25,27.75,26.625,25.875,25.5,25.125,24.75,23.625,22.5,21.375,20.25,17.625],[24.75,30.375,31.5,31.875,31.5,29.25,27.75,27.0,26.625,26.25,25.5,24.375,23.625,22.125,20.625,18.375],[27.75,31.875,33.0,33.0,32.625,30.0,28.5,28.125,28.125,27.75,27.375,25.5,24.375,22.875,21.75,19.5],[30.0,33.0,33.75,33.75,32.625,31.125,29.625,28.875,28.5,28.125,27.375,25.875,24.75,23.25,22.125,19.875],[31.5,33.75,34.125,34.5,33.75,32.25,30.375,29.625,29.25,28.875,28.125,26.625,25.5,24.375,23.625,21.375],[33.0,34.5,34.875,34.875,34.125,32.625,31.125,30.0,28.875,28.125,27.375,26.25,24.75,24.0,23.25,21.0],[33.75,34.875,35.25,35.25,34.5,31.875,30.375,30.0,29.25,28.875,28.125,26.625,25.5,24.75,23.625,21.75],[33.75,34.875,35.25,35.625,34.5,32.625,31.125,30.375,29.25,28.5,28.125,26.625,25.875,25.125,24.0,21.75],[33.75,34.875,35.25,35.625,34.875,32.625,30.75,30.0,28.875,28.125,27.75,26.625,25.875,24.75,23.625,21.375],[33.75,34.875,35.25,35.25,34.875,33.375,31.875,31.125,30.0,29.625,28.875,27.75,26.625,25.5,24.75,22.5],[33.75,34.875,35.25,34.875,34.5,33.375,32.25,31.5,30.75,30.375,29.625,28.125,27.0,26.25,25.125,22.875]]},"ign91":{"x":[49.998,75.008,99.997,125.007,175.005,249.992,299.991,325.001,349.989,374.999,400.009,450.008,500.006,550.005,600.003,700.0],"y":[320.0,600.0,900.0,1000.0,1200.0,1500.0,1600.0,2000.0,2250.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5100.0,5500.0,6000.0,6500.0],"z":[[9.75,9.75,10.125,10.5,9.0,4.875,0.375,-1.875,-4.125,-5.625,-6.375,-9.75,-11.625,-13.125,-14.625,-16.875],[9.75,9.75,10.125,9.75,8.625,4.5,-0.375,-3.0,-4.5,-6.0,-6.75,-9.375,-11.625,-13.125,-14.625,-16.125],[11.25,12.375,12.75,12.375,11.25,7.125,2.625,0.75,-1.875,-3.375,-4.5,-6.375,-8.25,-9.75,-10.875,-12.375],[12.375,13.875,14.25,13.875,12.75,9.0,4.5,2.625,0.0,-1.5,-3.0,-5.25,-7.125,-8.25,-9.75,-11.625],[14.625,16.875,17.625,17.625,15.75,10.875,6.75,4.875,3.375,1.5,0.0,-2.25,-4.125,-5.625,-6.75,-7.875],[18.0,21.0,21.0,20.625,19.125,14.625,9.75,8.25,6.0,4.125,2.625,0.375,-1.125,-1.875,-3.375,-5.25],[18.75,23.25,24.375,24.0,22.125,17.625,13.875,12.0,10.125,8.625,7.125,4.875,3.0,1.875,0.375,-1.875],[21.0,26.25,27.375,27.0,26.625,22.5,18.375,16.125,14.25,12.0,10.5,8.25,6.375,4.5,3.375,0.75],[21.75,27.375,28.5,28.875,28.125,24.375,20.25,18.0,16.125,14.625,13.5,11.25,9.375,7.875,6.0,3.375],[22.5,28.5,29.625,30.0,29.25,25.5,19.125,17.625,16.875,16.125,15.375,13.125,11.25,9.75,8.25,5.25],[24.75,30.375,31.5,31.875,31.125,25.125,21.375,19.875,18.75,17.25,15.75,13.875,12.375,10.875,9.375,6.375],[27.75,31.875,33.0,33.0,31.875,25.125,21.75,20.25,19.125,18.0,17.25,15.375,13.875,12.75,11.625,8.625],[30.0,33.0,33.75,33.75,33.375,25.5,23.25,22.875,22.125,21.375,19.875,18.375,16.5,14.625,13.125,10.125],[31.5,33.75,34.125,34.5,33.75,27.0,24.75,24.375,23.625,23.25,22.125,20.25,18.375,16.875,15.375,11.625],[33.0,34.5,34.875,34.875,34.125,27.0,25.125,24.375,23.625,22.875,22.5,20.625,19.5,18.0,16.5,13.125],[33.75,34.875,35.25,35.25,34.5,28.5,25.875,24.75,24.0,23.25,22.5,21.375,20.25,19.125,17.625,13.875],[33.75,34.875,35.25,35.625,34.5,31.125,28.125,27.0,25.875,25.125,24.375,22.875,21.375,19.875,18.375,15.375],[33.75,34.875,35.25,35.625,34.875,32.625,30.0,28.5,27.375,25.875,24.75,22.5,21.375,20.625,19.5,17.25],[33.75,34.875,35.25,35.25,34.875,33.375,31.5,30.0,28.5,27.0,25.875,24.0,22.125,21.0,19.875,18.0],[33.75,34.875,35.25,34.875,34.5,33.375,31.875,30.75,29.625,28.5,27.0,24.75,23.625,22.875,21.75,19.875]]},"in1pl":{"x":[49.998,75.008,99.997,125.007,175.005,249.992,325.001,400.009,450.008,500.006,550.005,600.003],"y":[600.0,1000.0,1200.0,1500.0,1600.0,2000.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5500.0,6000.0,6500.0],"z":[[126.0,126.0,125.625,124.875,123.0,118.875,113.25,106.5,105.0,104.25,104.25,104.25],[126.0,126.0,125.25,124.5,122.625,118.5,112.875,106.5,105.0,104.25,104.25,104.25],[126.0,125.625,124.875,124.125,122.25,118.125,112.5,105.75,104.25,103.5,103.5,103.5],[125.625,124.875,123.75,122.625,120.375,115.875,110.25,103.875,99.75,98.625,98.25,98.25],[125.25,124.5,123.375,121.875,119.25,114.75,109.5,102.75,98.625,97.5,97.125,97.125],[124.5,123.375,122.25,120.375,117.375,112.5,107.25,101.25,97.5,96.75,96.375,96.375],[123.375,122.25,120.75,118.875,114.375,107.625,102.0,98.25,97.125,96.375,96.0,96.0],[122.625,121.125,120.0,117.75,112.125,103.5,99.375,97.5,96.75,96.375,96.0,96.0],[121.125,119.625,117.75,116.25,111.0,102.0,99.0,98.25,97.5,97.125,96.75,96.75],[119.25,117.75,116.625,114.75,108.75,100.125,99.0,99.75,100.5,100.5,100.5,100.5],[118.125,116.25,114.75,112.875,105.0,99.75,99.375,101.625,102.375,102.75,102.75,102.75],[116.625,112.125,109.5,105.0,100.125,99.75,103.125,105.0,105.0,103.875,103.5,103.5],[116.25,111.75,107.25,102.375,99.375,100.125,105.0,109.5,110.25,110.25,110.25,110.25],[115.5,111.375,107.625,102.75,99.75,101.25,106.5,116.25,118.5,118.875,119.25,119.25],[115.125,112.125,109.5,107.25,100.875,102.0,108.0,119.25,122.625,123.375,123.75,123.75],[115.125,115.5,113.625,110.25,101.25,102.375,108.75,122.625,125.25,126.0,126.0,126.0]]},"in2pl":{"x":[49.998,75.008,99.997,125.007,175.005,249.992,325.001,400.009,450.008,500.006,550.005,600.003],"y":[600.0,1000.0,1200.0,1500.0,1600.0,2000.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5500.0,6000.0,6500.0],"z":[[121.5,121.5,120.75,119.625,116.625,112.5,110.25,109.125,108.75,108.375,108.0,108.0],[121.5,121.5,120.75,119.625,115.125,110.25,107.25,106.125,105.75,105.375,105.0,105.0],[121.5,121.125,120.0,118.5,114.0,108.375,104.25,101.25,100.5,100.125,100.125,100.125],[121.125,120.0,118.5,115.875,111.75,106.875,103.5,99.375,94.125,91.875,91.5,91.5],[120.75,119.625,118.125,114.75,110.25,106.125,103.125,99.0,93.75,91.5,90.75,90.75],[120.0,118.5,116.25,112.5,108.75,105.0,101.25,96.375,92.625,91.125,90.75,90.75],[118.875,117.0,114.75,111.375,107.625,103.875,99.375,94.5,91.875,90.75,90.375,90.375],[117.375,115.5,112.875,110.625,106.125,97.125,95.25,96.75,95.25,92.25,91.5,91.5],[115.5,113.625,111.75,109.5,104.25,93.75,92.625,99.375,98.25,94.5,94.125,94.125],[113.25,111.75,110.25,107.25,100.5,91.875,90.75,100.875,99.75,94.875,94.5,94.5],[112.125,110.25,108.0,104.625,94.5,90.375,90.375,101.25,100.5,97.5,97.5,97.5],[110.625,105.375,99.75,95.25,89.625,90.75,94.875,105.75,105.0,101.625,100.5,100.5],[109.875,104.25,97.5,92.25,89.625,91.5,97.125,109.5,110.25,108.75,108.75,108.75],[108.75,103.875,99.375,94.875,92.625,94.5,99.75,115.5,118.125,117.75,117.75,117.75],[108.375,106.5,104.25,101.25,96.375,97.5,102.75,118.5,121.125,122.25,122.25,122.25],[108.375,108.75,108.0,106.5,100.5,101.25,107.625,122.25,124.5,125.625,126.0,126.0]]},"ex1pl":{"x":[49.998,75.008,99.997,125.007,175.005,249.992,325.001,400.009,450.008,500.006,550.005,600.003],"y":[600.0,1000.0,1200.0,1500.0,1600.0,2000.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5500.0,6000.0,6500.0],"z":[[-105.0,-105.0,-105.0,-104.625,-103.125,-97.5,-96.0,-96.75,-98.25,-104.25,-105.0,-105.0],[-105.0,-104.625,-103.875,-102.0,-99.0,-96.0,-95.25,-96.375,-97.875,-103.875,-104.625,-104.625],[-104.625,-103.875,-100.875,-97.5,-93.75,-92.625,-93.375,-94.875,-96.375,-101.625,-102.75,-102.75],[-103.875,-102.375,-96.375,-92.625,-88.875,-88.125,-90.0,-91.5,-93.75,-97.125,-97.875,-97.875],[-103.125,-101.625,-94.875,-91.125,-87.375,-86.625,-88.5,-90.375,-92.625,-96.0,-96.75,-96.75],[-100.875,-98.625,-90.375,-87.0,-85.875,-85.125,-85.875,-88.5,-91.125,-95.625,-96.375,-96.375],[-99.0,-96.375,-88.5,-85.875,-85.125,-84.75,-85.5,-88.875,-94.125,-97.5,-98.25,-98.25],[-97.875,-95.25,-87.75,-85.875,-85.125,-85.125,-85.875,-91.875,-97.5,-100.875,-101.625,-101.625],[-96.75,-94.5,-88.5,-86.625,-85.875,-86.25,-88.875,-96.0,-98.25,-99.75,-100.5,-100.5],[-95.625,-94.125,-91.125,-88.5,-87.375,-87.75,-93.375,-98.625,-100.125,-101.25,-102.0,-102.375],[-95.25,-93.75,-91.875,-90.375,-89.25,-90.0,-96.375,-100.125,-102.0,-102.375,-102.75,-102.75],[-93.75,-93.0,-92.25,-92.25,-93.375,-95.625,-99.0,-101.25,-102.0,-102.375,-102.375,-102.375],[-91.875,-91.5,-91.875,-92.25,-94.125,-96.75,-99.75,-101.625,-102.375,-102.75,-102.75,-102.75],[-87.75,-88.5,-89.625,-91.125,-93.75,-97.125,-100.125,-102.0,-102.75,-103.125,-103.125,-103.125],[-85.5,-87.0,-88.5,-90.0,-92.625,-96.75,-99.75,-102.0,-102.75,-103.125,-103.125,-103.125],[-84.0,-85.875,-87.375,-88.875,-91.875,-96.0,-99.375,-102.0,-102.75,-103.125,-103.125,-103.125]]},"ex2pl":{"x":[49.998,75.008,99.997,125.007,175.005,249.992,325.001,400.009,450.008,500.006,550.005,600.003],"y":[600.0,1000.0,1200.0,1500.0,1600.0,2000.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5500.0,6000.0,6500.0],"z":[[-105.0,-105.0,-105.0,-104.625,-103.125,-97.5,-96.0,-96.75,-98.25,-99.0,-99.0,-99.0],[-105.0,-104.625,-103.875,-102.0,-99.0,-96.0,-95.25,-96.375,-97.875,-98.625,-98.625,-98.625],[-104.625,-103.875,-100.875,-97.5,-93.75,-92.625,-93.375,-94.875,-96.375,-97.5,-97.5,-97.5],[-103.875,-102.375,-96.375,-92.625,-88.875,-88.125,-90.0,-91.5,-91.875,-91.875,-91.875,-91.875],[-103.125,-101.625,-94.875,-91.125,-87.375,-86.625,-88.5,-90.375,-90.75,-90.75,-90.75,-90.75],[-100.875,-98.625,-90.375,-87.0,-85.875,-85.125,-85.875,-88.5,-90.0,-90.375,-90.375,-90.375],[-99.0,-96.375,-88.5,-85.875,-85.125,-84.75,-85.5,-88.875,-94.125,-95.25,-95.25,-95.25],[-97.875,-95.25,-87.75,-85.875,-85.125,-85.125,-85.875,-91.875,-97.5,-98.625,-99.0,-99.0],[-96.75,-94.5,-88.5,-86.625,-85.875,-86.25,-88.875,-96.0,-97.125,-97.5,-97.5,-97.5],[-95.625,-94.125,-91.125,-88.5,-87.375,-87.75,-93.375,-98.625,-100.125,-100.875,-101.25,-101.25],[-95.25,-93.75,-91.875,-90.375,-89.25,-90.0,-96.375,-100.125,-102.0,-102.0,-101.625,-101.625],[-93.75,-93.0,-92.25,-92.25,-93.375,-95.625,-99.0,-101.25,-102.0,-101.625,-101.25,-101.25],[-91.875,-91.5,-91.875,-92.25,-94.125,-96.75,-99.75,-101.625,-102.375,-102.75,-102.75,-102.75],[-87.75,-88.5,-89.625,-91.125,-93.75,-97.125,-100.125,-102.0,-102.75,-103.125,-103.125,-103.125],[-85.5,-87.0,-88.5,-90.0,-92.625,-96.75,-99.75,-102.0,-102.75,-103.125,-103.125,-103.125],[-84.0,-85.875,-87.375,-88.875,-91.875,-96.0,-99.375,-102.0,-102.75,-103.125,-103.125,-103.125]]},"in1is":{"x":[49.998,75.008,125.007,175.005,275.002,374.999],"y":[320.0,540.0,640.0,920.0,1200.0,1600.0],"z":[[126.0,126.0,126.0,111.0,118.125,115.875],[126.0,123.75,123.75,126.0,126.0,111.0],[126.0,118.125,118.5,118.5,118.5,104.25],[126.0,118.125,118.5,118.5,118.5,118.5],[126.0,123.375,119.625,119.25,118.5,118.5],[126.0,125.625,124.125,122.25,119.625,118.125]]},"in2is":{"x":[49.998,75.008,125.007,175.005,275.002,374.999],"y":[320.0,540.0,640.0,920.0,1200.0,1600.0],"z":[[126.0,118.5,118.5,106.125,118.5,111.0],[126.0,118.5,118.5,118.5,118.5,108.375],[126.0,118.5,118.5,118.5,118.5,96.0],[126.0,121.125,118.5,118.5,118.5,115.875],[126.0,123.375,121.5,121.125,118.5,118.5],[126.0,125.625,124.5,123.375,121.125,118.5]]},"ex1is":{"x":[49.998,75.008,125.007,175.005,275.002,374.999],"y":[320.0,540.0,640.0,920.0,1200.0,1600.0],"z":[[-105.0,-105.0,-105.0,-92.625,-100.125,-105.0],[-105.0,-105.0,-105.0,-100.125,-94.875,-100.125],[-105.0,-97.5,-97.5,-97.5,-97.5,-97.5],[-105.0,-97.5,-97.5,-97.5,-97.5,-97.5],[-105.0,-97.5,-97.5,-97.5,-97.5,-97.5],[-105.0,-97.5,-97.5,-97.5,-97.5,-97.5]]},"ex2is":{"x":[49.998,75.008,125.007,175.005,275.002,374.999],"y":[320.0,540.0,640.0,920.0,1200.0,1600.0],"z":[[-105.0,-105.0,-105.0,-92.625,-100.125,-105.0],[-105.0,-105.0,-105.0,-100.125,-94.875,-100.125],[-105.0,-105.0,-105.0,-105.0,-105.0,-105.0],[-105.0,-105.0,-105.0,-105.0,-105.0,-105.0],[-105.0,-105.0,-105.0,-105.0,-105.0,-105.0],[-105.0,-105.0,-105.0,-105.0,-105.0,-105.0]]},"in1fl":{"x":[0],"y":[600.0,1000.0,1200.0,1500.0,1600.0,2000.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5500.0,6000.0,6500.0],"z":[[101.25],[102.0],[101.25],[93.75],[92.625],[91.875],[91.5],[92.625],[96.0],[101.25],[100.875],[100.125],[108.0],[117.0],[121.5],[126.0]]},"in2fl":{"x":[0],"y":[600.0,1000.0,1200.0,1500.0,1600.0,2000.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5500.0,6000.0,6500.0],"z":[[102.375],[99.75],[94.5],[86.625],[85.875],[85.875],[85.5],[87.375],[95.25],[101.25],[100.875],[100.125],[108.0],[117.0],[121.5],[126.0]]},"ex1fl":{"x":[0],"y":[600.0,1000.0,1200.0,1500.0,1600.0,2000.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5500.0,6000.0,6500.0],"z":[[-100.125],[-100.875],[-99.75],[-92.625],[-92.25],[-91.875],[-100.125],[-103.5],[-97.5],[-102.0],[-101.25],[-100.875],[-102.0],[-102.0],[-102.0],[-102.0]]},"ex2fl":{"x":[0],"y":[600.0,1000.0,1200.0,1500.0,1600.0,2000.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5500.0,6000.0,6500.0],"z":[[-94.125],[-94.875],[-94.5],[-86.625],[-85.875],[-85.875],[-96.75],[-100.5],[-95.625],[-100.5],[-100.875],[-100.125],[-102.0],[-102.0],[-102.0],[-102.0]]},"fInPl":{"x":[-9.75,0.0,9.75,20.25,32.25,60.0,72.75,84.75],"y":[-9.75,0.0,9.75,20.25,32.25,60.0,72.75,84.75],"z":[[1.0,1.0,0.9375,0.875,0.75,0.2812,0.1562,0.0],[1.0,1.0,0.9375,0.875,0.75,0.2812,0.1562,0.0],[1.0,1.0,0.9375,0.875,0.75,0.2812,0.1562,0.0],[1.0,1.0,0.9375,0.875,0.75,0.2812,0.1562,0.0],[0.9688,0.9375,0.875,0.8125,0.6875,0.2812,0.1562,0.0],[0.5312,0.5,0.4688,0.4375,0.4062,0.2812,0.1562,0.0],[0.25,0.25,0.25,0.25,0.25,0.1562,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]]},"fExPl":{"x":[-9.75,0.0,9.75,20.25,32.25,60.0,72.75,84.75],"y":[-9.75,0.0,9.75,20.25,32.25,60.0,72.75,84.75],"z":[[1.0,1.0,1.0,0.9375,0.75,0.2812,0.1562,0.0],[1.0,1.0,1.0,0.9375,0.75,0.2812,0.1562,0.0],[1.0,1.0,1.0,0.9375,0.75,0.2812,0.1562,0.0],[1.0,1.0,0.9688,0.9062,0.75,0.2812,0.1562,0.0],[0.9688,0.9375,0.875,0.8125,0.6875,0.2812,0.1562,0.0],[0.5312,0.5,0.4688,0.4375,0.4062,0.2812,0.1562,0.0],[0.25,0.25,0.25,0.25,0.25,0.1562,0.0,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]]},"fInIs":{"x":[-9.75,0.0,9.75,20.25,32.25,60.0,72.75,84.75],"y":[-9.75,0.0,9.75,20.25,32.25,60.0,72.75,84.75],"z":[[1.0,1.0,0.9375,0.875,0.75,0.2812,0.1562,0.0],[1.0,1.0,0.9375,0.875,0.75,0.2812,0.1562,0.0],[1.0,1.0,0.9375,0.875,0.75,0.2812,0.1562,0.0],[1.0,1.0,0.9375,0.875,0.75,0.2812,0.1562,0.0],[0.9688,0.9375,0.875,0.8125,0.6875,0.2812,0.1562,0.0],[0.5312,0.5,0.4688,0.4375,0.4062,0.2812,0.1562,0.0],[0.25,0.25,0.25,0.25,0.25,0.1875,0.1562,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]]},"fExIs":{"x":[-9.75,0.0,9.75,20.25,32.25,60.0,72.75,84.75],"y":[-9.75,0.0,9.75,20.25,32.25,60.0,72.75,84.75],"z":[[1.0,1.0,0.9375,0.875,0.75,0.2812,0.1562,0.0],[1.0,1.0,0.9375,0.875,0.75,0.2812,0.1562,0.0],[1.0,1.0,0.9375,0.875,0.75,0.2812,0.1562,0.0],[1.0,1.0,0.9375,0.875,0.75,0.2812,0.1562,0.0],[0.9688,0.9375,0.875,0.8125,0.6875,0.2812,0.1562,0.0],[0.5312,0.5,0.4688,0.4375,0.4062,0.2812,0.1562,0.0],[0.25,0.25,0.25,0.25,0.25,0.1875,0.1562,0.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]]},"tps":{"x":[96.0,416.0,576.0,1184.0,1408.0,1600.0,2016.0,2496.0,3488.0,4512.0,5504.0,6496.0],"y":[1.0,7.5,12.501,15.0,17.499,20.001,22.5,24.999,30.0,37.5,60.0,78.01],"z":[[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.9995],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.8002,2.4994],[0.9998,0.7507,0.0,0.0,0.0,0.0,0.0,0.3992,0.3992,0.9998,2.7008,3.9001],[1.4996,0.9998,0.0,0.0,0.0,0.1501,0.3497,0.6995,2.4005,4.2993,5.0006,5.8008],[1.6992,1.6992,1.6992,1.6992,2.1002,3.2501,4.0009,4.4,5.5994,7.0001,7.3993,8.1006],[5.2496,5.2496,5.2496,5.2496,6.2494,7.5,8.3496,8.8,9.1992,9.4995,9.7998,9.7998],[11.7499,11.7499,11.7499,11.7499,12.0007,12.5006,13.0005,13.3997,13.8007,13.8007,13.8007,13.8007],[16.7505,16.7505,16.7505,16.7505,16.9995,17.4994,17.7502,17.9993,17.9993,17.9993,17.9993,17.9993],[32.4994,32.4994,32.4994,32.4994,32.4994,32.4994,32.4994,31.9995,28.5004,28.0005,28.0005,28.0005],[52.5,52.5,52.5,52.5,52.5,52.5,52.5,50.0006,39.9994,39.9994,39.9994,39.9994],[77.4994,77.4994,77.4994,77.4994,77.4994,77.4994,77.4994,75.0,69.9994,69.9994,69.9994,69.9994],[81.0004,81.0004,81.0004,81.0004,81.0004,81.0004,81.0004,81.0004,81.0004,81.0004,81.0004,81.0004]]},"kdec":{"x":[0],"y":[992.0,1504.0,2048.0,2752.0,3488.0,4512.0],"z":[[3.375],[3.0],[3.0],[3.0],[3.0],[3.0]]},"kinc":{"x":[0],"y":[480.0,800.0,992.0,1216.0,1504.0,1728.0,1984.0,2496.0,3008.0,3488.0,4000.0,4512.0,4992.0,5504.0,6016.0,6240.0],"z":[[0.1216],[0.1084],[0.0952],[0.0791],[0.0674],[0.063],[0.0571],[0.0498],[0.0469],[0.0425],[0.0381],[0.0337],[0.0308],[0.0249],[0.0088],[0.0088]]},"kcyc":{"x":[0],"y":[704.0,1216.0,2208.0,4224.0],"z":[[10.0],[12.0],[14.0],[16.0]]},"tipl":{"x":[34.993,75.008,125.007,175.005,249.992,325.001,400.009,450.008,500.006,550.005,600.003,700.0],"y":[600.0,1000.0,1200.0,1500.0,1600.0,2000.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5500.0,6000.0,6500.0],"z":[[0.752,1.568,2.6613,3.76,5.5093,7.2213,8.8747,10.2187,11.5947,12.8853,14.1707,16.8747],[0.6613,1.5573,2.6027,3.6853,5.3227,6.928,8.6987,10.0267,11.5467,12.864,14.1227,16.8693],[0.6987,1.5627,2.6347,3.7067,5.3707,7.0187,8.8747,10.192,11.36,12.6507,14.0213,16.6987],[0.704,1.552,2.5813,3.696,5.4507,7.2373,9.04,10.1067,11.232,12.6187,13.8507,16.576],[0.7147,1.552,2.64,3.728,5.4187,7.1947,8.96,10.0693,11.1893,12.56,13.84,16.48],[0.6987,1.5253,2.5387,3.52,5.2427,6.9333,8.6773,9.84,11.1947,12.4853,13.8293,16.544],[0.6347,1.4827,2.4373,3.5307,5.1893,6.8587,8.656,9.8507,10.9867,12.4,13.7387,16.4533],[0.672,1.4667,2.4427,3.5253,5.2053,6.8747,8.656,9.8347,11.0133,12.272,13.6213,16.384],[0.656,1.4507,2.4533,3.5253,5.1307,6.8587,8.592,9.6907,10.8693,12.1707,13.5947,16.288],[0.6293,1.424,2.448,3.5147,5.0987,6.8213,8.5653,9.712,10.9227,12.1653,13.6373,16.4373],[0.592,1.4187,2.4533,3.504,5.0987,6.832,8.5067,9.7493,10.9973,12.2667,13.6213,16.4267],[0.6347,1.3973,2.4427,3.4667,5.0933,6.784,8.4853,9.632,10.816,12.1173,13.5093,16.304],[0.6453,1.4027,2.448,3.4827,5.0933,6.7093,8.464,9.6107,10.816,12.112,13.728,16.416],[0.6133,1.4133,2.464,3.504,5.0987,6.7093,8.4267,9.6373,10.8427,12.1333,13.6267,16.3733],[0.8853,1.4293,2.4533,3.504,5.0987,6.736,8.448,9.6213,10.8533,12.0747,13.4613,16.32],[0.8,1.44,2.432,3.5093,5.1253,6.7893,8.5067,9.7013,10.912,12.128,13.76,16.7787]]},"dly":{"x":[0],"y":[0.0,6.016,7.953,9.992,12.031,13.969,16.008,24.98],"z":[[4.4373],[4.4373],[1.8773],[1.152],[0.768],[0.512],[0.3413],[0.0427]]},"tifl":{"x":[0],"y":[600.0,1000.0,1200.0,1500.0,1600.0,2000.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5500.0,6000.0,6500.0],"z":[[0.2226],[0.121],[0.1015],[0.0937],[0.0859],[0.082],[0.082],[0.0781],[0.0859],[0.1015],[0.1054],[0.1171],[0.1132],[0.1171],[0.1679],[0.1718]]},"pvsfl":{"x":[0],"y":[600.0,1000.0,1200.0,1500.0,1600.0,2000.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5500.0,6000.0,6500.0],"z":[[44.9882],[57.6412],[61.3902],[65.1392],[66.5451],[66.5451],[66.5451],[66.5451],[66.5451],[66.5451],[66.5451],[66.5451],[66.5451],[66.5451],[66.5451],[66.5451]]},"pvsflv":{"x":[0],"y":[600.0,1000.0,1200.0,1500.0,1600.0,2000.0,2500.0,3000.0,3500.0,3900.0,4100.0,4500.0,4800.0,5500.0,6000.0,6500.0],"z":[[50.1431],[62.3275],[65.1392],[67.4824],[68.4196],[69.8255],[69.8255],[69.8255],[69.8255],[69.8255],[69.8255],[69.8255],[69.8255],[69.8255],[69.8255],[69.8255]]}};
+const MAFT=[0.0,0.0,0.0,0.0,1.781,2.234,2.688,3.141,3.578,4.031,4.484,4.922,5.375,5.812,6.281,6.719,7.25,7.547,7.859,8.172,8.484,8.812,9.141,9.469,9.812,10.172,10.531,10.891,11.266,11.656,12.047,12.453,12.875,13.297,13.734,14.188,14.641,15.094,15.578,16.062,16.562,17.062,17.578,18.109,18.641,19.188,19.75,20.312,20.906,21.5,22.094,22.719,23.344,24.0,24.656,25.328,26.016,26.734,27.453,28.203,28.953,29.734,30.531,31.344,32.188,33.047,33.938,34.844,35.766,36.719,37.688,38.688,39.688,40.719,41.766,42.828,43.906,44.984,46.094,47.203,48.328,49.469,50.609,51.766,52.922,54.094,55.281,56.469,57.672,58.891,60.125,61.375,62.641,63.922,65.219,66.531,67.875,69.234,70.625,72.031,73.453,74.922,76.406,77.922,79.469,81.047,82.641,84.281,85.969,87.672,89.422,91.203,93.031,94.891,96.781,98.703,100.672,102.672,104.703,106.781,108.875,111.031,113.203,115.422,117.672,119.953,122.281,124.641,127.031,129.469,131.938,134.453,137.0,139.578,142.203,144.859,147.562,150.297,153.078,155.891,158.75,161.656,164.594,167.562,170.578,173.641,176.75,179.891,183.094,186.328,189.625,192.953,196.344,199.766,203.25,206.781,210.359,213.984,217.672,221.406,225.188,229.031,232.922,236.875,240.891,244.953,249.094,253.281,257.516,261.828,266.203,270.641,275.141,279.719,284.344,289.047,293.828,298.672,303.594,308.578,313.656,318.797,324.031,329.344,334.734,340.203,345.781,351.438,357.172,363.016,368.953,374.984,381.125,387.375,393.719,400.172,406.75,413.422,420.234,427.156,434.203,441.375,448.672,456.109,463.688,471.391,479.266,487.281,495.453,503.781,512.281,520.953,529.797,538.828,548.062,557.469,567.094,576.922,586.953,597.219,607.703,618.391,629.25,640.281,651.469,662.781,674.203,685.734,697.344,709.016,720.75,732.516,744.312,756.094,767.891,779.688,791.484,803.297,815.125,826.969,838.859,850.766,862.719,874.719,886.781,898.875,911.047,923.297,935.609,948.0,960.484,973.062,985.734,998.531,1011.422,1023.984];
+// Toutes les tables ci-dessus sont lues directement dans MS430056_..._Partial.bin avec l'XDF MS430056_64kb_Final_Eng (valeurs exactes)
 const idx=(ax,v)=>{v=clamp(v,ax[0],ax[ax.length-1]);let i=0;while(i<ax.length-2&&v>ax[i+1])i++;return[i,(v-ax[i])/(ax[i+1]-ax[i])]};
-const lut=(T,r,mg)=>{const[i,a]=idx(IGN_N,r),[j,b]=idx(IGN_M,mg);return T[i][j]*(1-a)*(1-b)+T[i+1][j]*a*(1-b)+T[i][j+1]*(1-a)*b+T[i+1][j+1]*a*b};
-const advMap=(r,mg)=>lut(IGN,r,mg),adv91=(r,mg)=>lut(IGN91,r,mg);
-// id_maf_tab : calibration réelle du débitmètre 430056 (code 0–255 → kg/h)
-const MAFT=[0,0,0,0,1.78,2.23,2.69,3.14,3.58,4.03,4.48,4.92,5.38,5.81,6.28,6.72,7.25,7.55,7.86,8.17,8.48,8.81,9.14,9.47,9.81,10.17,10.53,10.89,11.27,11.66,12.05,12.45,12.88,13.3,13.73,14.19,14.64,15.09,15.58,16.06,16.56,17.06,17.58,18.11,18.64,19.19,19.75,20.31,20.91,21.5,22.09,22.72,23.34,24,24.66,25.33,26.02,26.73,27.45,28.2,28.95,29.73,30.53,31.34,32.19,33.05,33.94,34.84,35.77,36.72,37.69,38.69,39.69,40.72,41.77,42.83,43.91,44.98,46.09,47.2,48.33,49.47,50.61,51.77,52.92,54.09,55.28,56.47,57.67,58.89,60.12,61.38,62.64,63.92,65.22,66.53,67.88,69.23,70.62,72.03,73.45,74.92,76.41,77.92,79.47,81.05,82.64,84.28,85.97,87.67,89.42,91.2,93.03,94.89,96.78,98.7,100.67,102.67,104.7,106.78,108.88,111.03,113.2,115.42,117.67,119.95,122.28,124.64,127.03,129.47,131.94,134.45,137,139.58,142.2,144.86,147.56,150.3,153.08,155.89,158.75,161.66,164.59,167.56,170.58,173.64,176.75,179.89,183.09,186.33,189.62,192.95,196.34,199.77,203.25,206.78,210.36,213.98,217.67,221.41,225.19,229.03,232.92,236.88,240.89,244.95,249.09,253.28,257.52,261.83,266.2,270.64,275.14,279.72,284.34,289.05,293.83,298.67,303.59,308.58,313.66,318.8,324.03,329.34,334.73,340.2,345.78,351.44,357.16,363.02,368.95,374.98,381.12,387.38,393.72,400.17,406.75,413.42,420.23,427.16,434.2,441.38,448.67,456.11,463.69,471.39,479.27,487.28,495.45,503.78,512.28,520.95,529.8,538.83,548.06,557.47,567.09,576.92,586.95,597.22,607.7,618.39,629.25,640.28,651.47,662.78,674.2,685.73,697.34,709.02,720.75,732.52,744.31,756.09,767.89,779.69,791.48,803.3,815.12,826.97,838.86,850.77,862.72,874.72,886.78,898.88,911.05,923.3,935.61,948,960.48,973.06,985.73,998.53,1011.42,1023.98];
+// L(table, ligne (axe y), colonne (axe x)) avec interpolation, comme le calculateur
+function L(t,r,c){const Z=t.z;const[i,a]=idx(t.y,r);if(Z[0].length===1)return Z[i][0]*(1-a)+Z[i+1][0]*a;const[j,b]=idx(t.x,c);return Z[i][j]*(1-a)*(1-b)+Z[i+1][j]*a*(1-b)+Z[i][j+1]*(1-a)*b+Z[i+1][j+1]*a*b}
+const advMap=(r,mg)=>L(D.ign98,r,mg),adv91=(r,mg)=>L(D.ign91,r,mg);
 const mafCode=kgh=>{if(kgh<=MAFT[4])return 4*kgh/MAFT[4];let i=4;while(i<254&&MAFT[i+1]<kgh)i++;return clamp(i+(kgh-MAFT[i])/(MAFT[i+1]-MAFT[i]),0,255)};
-// id_iga_dec_knk_1__n : retrait d'avance par cliquetis selon le régime (réel 430056)
-const KD_N=[992,1504,2048,2752,3488,4512],KD_V=[3.4,3.0,3.0,3.0,3.0,3.0];
-const knkDec=r=>{const[i,a]=idx(KD_N,r);return KD_V[i]*(1-a)+KD_V[i+1]*a};
-// id_iga_inc_knk__n : avance rendue par combustion (°/seg) ; id_iga_cycnr_tra_knk__n : combustions sans cliquetis avant de rendre (réels 430056)
-const KI_N=[480,800,992,1216,1504,1728,1984,2496,3008,3488,4000,4512,4992,5504,6016,6240],KI_V=[.122,.108,.095,.079,.067,.063,.057,.05,.047,.042,.038,.034,.031,.025,.009,.009];
-const KC_N=[704,1216,2208,4224],KC_V=[10,12,14,16];
-const c1=(A,V,r)=>{const[i,a]=idx(A,r);return V[i]*(1-a)+V[i+1]*a};
-const knkInc=r=>c1(KI_N,KI_V,r),knkCyc=r=>c1(KC_N,KC_V,r);
+const knkDec=r=>L(D.kdec,r),knkInc=r=>L(D.kinc,r),knkCyc=r=>L(D.kcyc,r);
+const KMAX=12; // c_iga_knk_ad_max = −12°
 let cnt=[99,99,99,99,99,99];
 let fac=1; // adaptation octane : 1 = carto 98, 0 = carto 91
 const advMix=(r,mg)=>fac*advMap(r,mg)+(1-fac)*adv91(r,mg);
-// ip_cam_sp_tco_1_in_pl__n__maf_iv : consigne VANOS admission réelle 430056 (°vil., 126 = repos)
-const CAM_N=[600,1000,1200,1500,1600,2000,2500,3000,3500,3900,4100,4500,4800,5500,6000,6500];
-const CAM_M=[50,75,100,125,175,250,325,400,450,500,550,600];
-const CAM=[[126.0,126.0,125.62,124.88,123.0,118.88,113.25,106.5,105.0,104.25,104.25,104.25],[126.0,126.0,125.25,124.5,122.62,118.5,112.88,106.5,105.0,104.25,104.25,104.25],[126.0,125.62,124.88,124.12,122.25,118.12,112.5,105.75,104.25,103.5,103.5,103.5],[125.62,124.88,123.75,122.62,120.38,115.88,110.25,103.88,99.75,98.62,98.25,98.25],[125.25,124.5,123.38,121.88,119.25,114.75,109.5,102.75,98.62,97.5,97.12,97.12],[124.5,123.38,122.25,120.38,117.38,112.5,107.25,101.25,97.5,96.75,96.38,96.38],[123.38,122.25,120.75,118.88,114.38,107.62,102.0,98.25,97.12,96.38,96.0,96.0],[122.62,121.12,120.0,117.75,112.12,103.5,99.38,97.5,96.75,96.38,96.0,96.0],[121.12,119.62,117.75,116.25,111.0,102.0,99.0,98.25,97.5,97.12,96.75,96.75],[119.25,117.75,116.62,114.75,108.75,100.12,99.0,99.75,100.5,100.5,100.5,100.5],[118.12,116.25,114.75,112.88,105.0,99.75,99.38,101.62,102.38,102.75,102.75,102.75],[116.62,112.12,109.5,105.0,100.12,99.75,103.12,105.0,105.0,103.88,103.5,103.5],[116.25,111.75,107.25,102.38,99.38,100.12,105.0,109.5,110.25,110.25,110.25,110.25],[115.5,111.38,107.62,102.75,99.75,101.25,106.5,116.25,118.5,118.88,119.25,119.25],[115.12,112.12,109.5,107.25,100.88,102.0,108.0,119.25,122.62,123.38,123.75,123.75],[115.12,115.5,113.62,110.25,101.25,102.38,108.75,122.62,125.25,126.0,126.0,126.0]];
-// ip_tps_sp_pvs__pvs__n : consigne papillon réelle 430056 (pédale pvs × régime → 0–81)
-const PVS=[1,7.5,12.501,15,17.499,20.001,22.5,24.999,30,37.5,60,78.01],TPN=[96,416,576,1184,1408,1600,2016,2496,3488,4512,5504,6496];
-const TPS=[[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,2.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.8,2.499],[1.0,0.751,0.0,0.0,0.0,0.0,0.0,0.399,0.399,1.0,2.701,3.9],[1.5,1.0,0.0,0.0,0.0,0.15,0.35,0.699,2.401,4.299,5.001,5.801],[1.699,1.699,1.699,1.699,2.1,3.25,4.001,4.4,5.599,7.0,7.399,8.101],[5.25,5.25,5.25,5.25,6.249,7.5,8.35,8.8,9.199,9.5,9.8,9.8],[11.75,11.75,11.75,11.75,12.001,12.501,13.0,13.4,13.801,13.801,13.801,13.801],[16.75,16.75,16.75,16.75,17.0,17.499,17.75,17.999,17.999,17.999,17.999,17.999],[32.499,32.499,32.499,32.499,32.499,32.499,32.499,32.0,28.5,28.0,28.0,28.0],[52.5,52.5,52.5,52.5,52.5,52.5,52.5,50.001,39.999,39.999,39.999,39.999],[77.499,77.499,77.499,77.499,77.499,77.499,77.499,75.0,69.999,69.999,69.999,69.999],[81.0,81.0,81.0,81.0,81.0,81.0,81.0,81.0,81.0,81.0,81.0,81.0]];
-const lut2=(NA,MA,T,r,mg)=>{const[i,a]=idx(NA,r),[j,b]=idx(MA,mg);return T[i][j]*(1-a)*(1-b)+T[i+1][j]*a*(1-b)+T[i][j+1]*(1-a)*b+T[i+1][j+1]*a*b};
-const vinMap=(r,mg)=>126-lut2(CAM_N,CAM_M,CAM,r,mg); // avance par rapport au repos, 0–30°
-const vexMap=(r,rl)=>28*bell(r,2500,1800)*clamp(1-Math.abs(rl/100-0.4)*2,0,1);
-
+const vinMap=(r,mg)=>126-L(D.in1pl,r,mg); // carte affichée : admission, moteur chaud, charge partielle
+// Consignes VANOS : chaud (tco_1) / froid (tco_2) mélangés selon ip_fac_cam_sp_… ; pleine charge (_fl_), ralenti (_is_) ou charge partielle (_pl_)
+function camSp(S,mg,flv){
+ const idle=S.ped<1&&S.rpm<1700,mode=flv?'pleine charge':idle?'ralenti':'charge partielle';
+ const fi=L(idle?D.fInIs:D.fInPl,S.clt,S.clt),fe=L(idle?D.fExIs:D.fExPl,S.clt,S.clt);
+ let i1,i2,e1,e2;
+ if(flv){i1=L(D.in1fl,S.rpm);i2=L(D.in2fl,S.rpm);e1=L(D.ex1fl,S.rpm);e2=L(D.ex2fl,S.rpm)}
+ else if(idle){i1=L(D.in1is,S.rpm,mg);i2=L(D.in2is,S.rpm,mg);e1=L(D.ex1is,S.rpm,mg);e2=L(D.ex2is,S.rpm,mg)}
+ else{i1=L(D.in1pl,S.rpm,mg);i2=L(D.in2pl,S.rpm,mg);e1=L(D.ex1pl,S.rpm,mg);e2=L(D.ex2pl,S.rpm,mg)}
+ const pin=i1+fi*(i2-i1),pex=e1+fe*(e2-e1);
+ return{mode,fi,fe,pin,pex,inAdv:126-pin,exOff:pex+105};
+}
 const VC=0.4965e-3; // cylindrée unitaire m3
-function model(S,vinA){
- const tsp=lut2(PVS,TPN,TPS,S.ped,S.rpm),thr=Math.max(2.5,tsp/81*100); // 2,5 % : air de ralenti (estimé)
+const QF=(250/14.7)/L(D.tipl,3000,250); // débit injecteur (mg/ms) calé pour λ = 1 à 3000 tr/min, 250 mg (hypothèse)
+function model(S,vinA,vexA){
+ const pvs=S.ped*0.7801; // pédale 0–100 % → 0–78 °PVS (hypothèse)
+ const tsp=L(D.tps,pvs,S.rpm),thr=Math.max(2.5,tsp/81*100); // 2,5 % : air de ralenti (estimé)
  const eff=0.03+0.97*Math.pow(thr/100,1.5);
  const pr=Math.min(0.98,1-Math.exp(-eff*8/Math.sqrt(S.rpm/1000)));
  const map=1013*pr;
  let ve=0.78+0.17*bell(S.rpm,4200,2300);
- ve+=0.05*(vinA/30)*bell(S.rpm,3000,1800)-0.02*(vinA/30)*ss(5000,6500,S.rpm);
- ve*=0.85+0.15*pr;
+ ve+=0.05*clamp(vinA/30,0,1.4)*bell(S.rpm,3000,1800)-0.02*clamp(vinA/30,0,1.4)*ss(5000,6500,S.rpm);
+ ve*=(0.85+0.15*pr)*(1-0.04*clamp(vexA/21,0,1)*(1-pr));
  const tch=S.iat+(S.clt-S.iat)*0.12+273.15;
  const rho=map*100/(287*tch);
  const mair=ve*rho*VC*1e6;
  const rl=mair/(1.293*VC*1e6)*100;
  const maf=mair*6*S.rpm/120/1000;
- const lam=1-0.12*ss(65,85,rl);
- const wu=S.clt<70?1+0.45*(70-S.clt)/70:1;
- const mf=mair/(14.7*lam)*wu;
- const dead=0.75*Math.pow(14/S.ubat,1.6);
- const ti=mf/2.72+dead;
+ const pfl=L(D.pvsfl,S.rpm),fl=pvs>=pfl&&S.clt>=72,flv=pvs>=L(D.pvsflv,S.rpm); // id_pvs_fl__n, c_tco_min_fl = 72 °C, id_pvs_fl_ivvt__n
+ const tib=L(D.tipl,S.rpm,mair);
+ const flF=fl?1+L(D.tifl,S.rpm):1;
+ const wu=S.clt<70?1+0.2*(70-S.clt)/70:1;
+ const tie=tib*flF*wu;
+ const mf=tie*QF;
+ const lam=mair/(14.7*mf);
+ const dead=L(D.dly,S.ubat);
+ const ti=tie+dead;
  const duty=ti/(120000/S.rpm)*100;
  const a98=advMap(S.rpm,mair),advB=advMix(S.rpm,mair);
  const l=clamp(rl/100,0,1);
@@ -452,7 +422,7 @@ function model(S,vinA){
  const cClt=(S.clt<60?3*(60-S.clt)/60*(1-l):0)-(S.clt>105?0.3*(S.clt-105):0);
  const advT=advB+S.off+cIat+cClt;
  const KL=a98+3+(S.oct-95)*1.2-0.07*Math.max(0,S.iat-25)*l-0.12*Math.max(0,S.clt-95)*l+14*(1-ss(40,85,rl));
- return {tsp,thr,map,ve,mair,rl,maf,lam,wu,mf,dead,ti,duty,advB,cIat,cClt,advT,KL};
+ return {pvs,tsp,thr,map,ve,mair,rl,maf,pfl,fl,flv,tib,flF,wu,mf,lam,dead,ti,duty,advB,a98,cIat,cClt,advT,KL};
 }
 
 const SP=[0.4,-0.6,0.2,-1.0,0.6,0];
@@ -463,27 +433,30 @@ function read(){const S={};SL.forEach(([id,,,,,,u,d])=>{S[id]=+$(id).value;$('o_
 
 function step(dt){
  const S=read();
- const m=model(S,vinA);
- const vinT=S.van?vinMap(S.rpm,m.mair):0,vexT=S.van?vexMap(S.rpm,m.rl):0;
+ const m=model(S,vinA,vexA);
+ const cs=camSp(S,m.mair,m.flv);
+ const vinT=S.van?cs.inAdv:0,vexT=S.van?cs.exOff:0;
  const k=1-Math.exp(-dt/(S.clt<40?0.7:0.15));
  vinA+=(vinT-vinA)*k;vexA+=(vexT-vexA)*k;
  const n=S.rpm/120*dt,kn=[],adv=[];
  for(let i=0;i<6;i++){
   const a=m.advT-ret[i],p=1/(1+Math.exp(-(a-(m.KL+SP[i]))/0.6)),pk=1-Math.pow(1-p,n);
-  if(Math.random()<pk){kc[i]++;kn.push(i);lastK=T;cnt[i]=0;if(S.kr){ret[i]=Math.min(12,ret[i]+knkDec(S.rpm));fac=Math.max(0,fac-0.04)}}
+  if(Math.random()<pk){kc[i]++;kn.push(i);lastK=T;cnt[i]=0;if(S.kr){ret[i]=Math.min(KMAX,ret[i]+knkDec(S.rpm))}} // 12° = c_iga_knk_ad_max (réel)
   else{const c0=cnt[i];cnt[i]+=n;const k=Math.max(0,cnt[i]-Math.max(c0,knkCyc(S.rpm)));if(S.kr)ret[i]=Math.max(0,ret[i]-knkInc(S.rpm)*k)}
   if(!S.kr)ret[i]=0;
   adv.push(m.advT-ret[i]);
  }
- if(S.kr&&!kn.length)fac=Math.min(1,fac+0.02*dt);
+ // adaptation octane : bascule vers la carto 91 quand le retrait moyen atteint 6° (c_iga_mv_knk_ron = −6°, interprétation) ; vitesses estimées
+ const mr=ret.reduce((a,b)=>a+b,0)/6;
+ if(S.kr){if(mr>=6)fac=Math.max(0,fac-0.25*dt);else if(!kn.length)fac=Math.min(1,fac+0.02*dt)}
  const am=adv.reduce((s,x)=>s+x,0)/6;
  const mbt=advMap(S.rpm,m.mair)+5;
  const fa=Math.max(0.5,1-0.0022*(am-mbt)**2);
- const tq=Math.max(0,300*(m.rl/86)*fa*(1+0.3*(1-m.lam))-(15+0.004*S.rpm));
+ const tq=Math.max(0,300*(m.rl/86)*fa*(1+0.3*(1-clamp(m.lam,0.7,1.1)))-(15+0.004*S.rpm));
  T+=dt;
  hist.push({t:T,adv,advT:m.advT,KL:m.KL,kn,vinT,vinA,vexT,vexA});
  while(hist.length&&hist[0].t<T-10)hist.shift();
- return {S,m,adv,tq,kw:tq*S.rpm/9549,vinT,vexT};
+ return {S,m,adv,tq,kw:tq*S.rpm/9549,vinT,vexT,cs};
 }
 
 function pal(){const c=[...$('pal').children].map(e=>getComputedStyle(e).color);return{ink:c[0],mut:c[1],line:c[2],acc:c[3],air:c[4],pn:c[5]}}
@@ -554,23 +527,25 @@ function render(){
  $('kpi').innerHTML=K.map(k=>`<div><span>${k[0]}</span><b>${k[1]}<small>${k[2]}</small></b></div>`).join('');
  $('warn').style.display=(!S.kr&&T-lastK<2)?'block':'none';
  $('cyl').innerHTML=ret.map((r,i)=>`<div class="cyl"><b>Cyl ${i+1}</b><div class="bar"><i style="width:${r/12*100}%"></i></div><span>−${f(r,1)}° · ${kc[i]} cliq.</span></div>`).join('');
+ const cs=R.cs;
  const C=[
-  ['0. Signal débitmètre ('+f(m.maf*3.6,1)+' kg/h) : code '+f(mafCode(m.maf*3.6),1)+' / 255, ≈ '+f(mafCode(m.maf*3.6)/255*5,2)+' V (id_maf_tab)','lu → '+f(m.maf,1)+' g/s'],
-  ['1. Pédale → consigne papillon (ip_tps_sp_pvs, '+f(m.tsp,1)+' / 81)',f(m.thr,1)+' %'],
+  ['0. Signal débitmètre ('+f(m.maf*3.6,1)+' kg/h) : code '+f(mafCode(m.maf*3.6),1)+' / 255 (id_maf_tab)','lu → '+f(m.maf,1)+' g/s'],
+  ['1. Pédale '+f(m.pvs,1)+' °PVS → consigne papillon '+f(m.tsp,1)+' / 81 (ip_tps_sp_pvs)',f(m.thr,1)+' %'],
   ['2. Pression dans le collecteur',f(m.map)+' hPa'],
-  ['3. Taux de remplissage (avec effet VANOS)',f(m.ve*100,1)+' %'],
+  ['3. Taux de remplissage (VANOS admission et échappement)',f(m.ve*100,1)+' %'],
   ['4. Masse d\'air par cylindre et par cycle',f(m.mair,1)+' mg'],
-  ['5. Charge relative rl (ce que mesure le débitmètre, ramené à un cylindre)',f(m.rl,1)+' %'],
-  ['6. Lambda de consigne (enrichi à pleine charge)',f(m.lam,2)],
-  ['7. Enrichissement moteur froid',(m.wu>1?'+'+f((m.wu-1)*100)+' %':'aucun')],
-  ['8. Masse de carburant à injecter',f(m.mf,2)+' mg'],
-  ['9. Temps d\'injection ti, dont temps mort injecteur '+f(m.dead,2)+' ms',f(m.ti,2)+' ms'],
-  ['10. Rapport cyclique injecteur',f(m.duty)+' %'],
-  ['10 bis. Adaptation octane (part de la carto 98, le reste en carto 91)',f(fac*100)+' %'],
-  ['11. Avance de base (mélange 98/91, régime × '+f(m.mair)+' mg)',f(m.advB,1)+'°'],
-  ['12. Corrections : air '+f(m.cIat,1)+'°, eau '+f(m.cClt,1)+'°, réglage '+f(S.off,1)+'°',f(m.advT,1)+'°'],
-  ['13. Retrait de cliquetis (moyenne des 6 cylindres)','−'+f(ret.reduce((s,v)=>s+v,0)/6,1)+'°'],
-  ['14. VANOS admission (réel : position '+f(126-R.vinT,1)+'°) / échappement (estimé) — avance de came',f(R.vinT,1)+'° / '+f(R.vexT,1)+'°']
+  ['5. Charge relative rl',f(m.rl,1)+' %'],
+  ['6. Pleine charge ? pédale ≥ '+f(m.pfl,1)+' °PVS (id_pvs_fl__n) et eau ≥ 72 °C',m.fl?'oui':'non'],
+  ['7. Temps d\'injection de base (ip_ti_tco_1_pl_ivvt_1)',f(m.tib,2)+' ms'],
+  ['8. Enrichissement pleine charge (ip_ti_fl__n) / moteur froid (estimé)','× '+f(m.flF,3)+' / × '+f(m.wu,2)],
+  ['9. Temps mort injecteur à '+f(S.ubat,1)+' V (ip_ti_add_dly__vb)','+ '+f(m.dead,3)+' ms'],
+  ['10. Temps d\'injection ti total / rapport cyclique',f(m.ti,2)+' ms / '+f(m.duty)+' %'],
+  ['11. Lambda résultant (carburant déduit de ti)',f(m.lam,2)],
+  ['12. Adaptation octane (part de la carto 98)',f(fac*100)+' %'],
+  ['13. Avance de base (mélange 98/91, '+f(m.mair)+' mg)',f(m.advB,1)+'°'],
+  ['14. Corrections : air '+f(m.cIat,1)+'°, eau '+f(m.cClt,1)+'°, réglage '+f(S.off,1)+'°',f(m.advT,1)+'°'],
+  ['15. Retrait de cliquetis (moyenne des 6 cylindres)','−'+f(ret.reduce((s,v)=>s+v,0)/6,1)+'°'],
+  ['16. VANOS ('+cs.mode+', part « froid » '+f(cs.fi*100)+' %) : admission '+f(cs.pin,1)+'° / échappement '+f(cs.pex,1)+'°','+'+f(R.vinT,1)+'° / +'+f(R.vexT,1)+'°']
  ];
  $('ch').innerHTML=C.map(c=>`<div>${c[0]}</div><div>${c[1]}</div>`).join('');
  drawTrace(P);drawV(P);

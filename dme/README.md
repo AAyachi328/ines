@@ -23,6 +23,8 @@ Fonctions gérées par le MS43 : papillon motorisé (EML/EDK), débitmètre à f
 |---|---|
 | `README.md` | Ce fichier |
 | `index.html` | Simulateur interactif (banc moteur virtuel), à ouvrir dans un navigateur |
+| `tools/xdf.py` | Lecteur d'XDF TunerPro : lit tables et constantes directement dans un binaire |
+| `data/tables_430056.json` | Toutes les tables utilisées par le simulateur, extraites du binaire 430056 |
 
 ## Le simulateur
 
@@ -39,7 +41,20 @@ Page web autonome (aucune dépendance) qui recalcule 20 fois par seconde la cha�
 
 Réglages : régime (imposé, comme sur un banc), pédale, température d'air, température d'eau, tension batterie, indice d'octane, avance ajoutée. Interrupteurs pour couper la régulation de cliquetis et le VANOS.
 
-> Les cartographies d'avance et le retrait par cliquetis sont les **vraies valeurs du 430056**. Le reste est encore estimé (voir ci-dessous).
+> Toutes les tables du simulateur sont **lues directement dans le binaire 430056** (avance, cliquetis, VANOS, papillon, débitmètre, injection). Seule la physique du moteur est estimée (voir ci-dessous).
+
+## Lire les tables soi-même
+
+Le simulateur ne dépend plus de captures d'écran : `tools/xdf.py` lit l'XDF TunerPro (`MS430056_64kb_Final_Eng.xdf`) et le bloc de calibration de 64 Ko (`..._Partial.bin`), applique les équations de conversion (évaluation sûre, sans `eval`) et suit les axes liés.
+
+```bash
+# lister les noms contenant un texte
+python3 tools/xdf.py MS430056_64kb_Final_Eng.xdf MS430056_..._Partial.bin --find cam_sp
+# afficher une table ou une constante
+python3 tools/xdf.py MS430056_64kb_Final_Eng.xdf MS430056_..._Partial.bin ip_ti_fl__n
+```
+
+Depuis Python : `XDF(xdf, bin).table(nom)` renvoie `{x, y, z, unit, addr, desc}`, `XDF(...).const(nom)` la valeur d'une constante.
 
 ## Sur quoi repose le simulateur
 
@@ -47,18 +62,37 @@ Modèle pédagogique : la structure et la physique sont justes ; les valeurs son
 
 ### 1. Valeurs réelles du 430056
 
-| Table | Rôle | Format | Ce qu'on y voit |
-|---|---|---|---|
-| `ip_iga_ron_98_pl_ivvt__n__maf` | Avance de base, carburant 98 | 20 régimes (320–6500 tr/min) × 16 charges (50–700 mg d'air/cylindre) | De −9,8° (ralenti, pleine charge) à 35,6° (haut régime, faible charge) |
-| `ip_iga_ron_91_pl_ivvt__n__maf` | Avance de base, carburant 91 | Mêmes axes | Jusqu'à ≈ 11° de moins à forte charge (3000 tr/min, 500 mg : 12,4° contre 23,6°) |
-| `ip_tps_sp_pvs__pvs__n` | Consigne du papillon motorisé selon la pédale | 12 positions de pédale (1–78) × 12 régimes (96–6496 tr/min) | 0 à 81 (81 = grand ouvert, en fin de course). Nulle sous ≈ 15 % de pédale à bas régime ; à mi-course, moins d'ouverture au-dessus de 3500 tr/min |
-| `ip_cam_sp_tco_1_in_pl__n__maf_iv` | Consigne VANOS admission (moteur chaud) | 16 régimes (600–6500 tr/min) × 12 charges (50–600 mg) | 126° au repos (ralenti, faible charge), jusqu'à 96° (30° d'avance) vers 2000–3500 tr/min à forte charge, retour vers 126° au-dessus de 5500 tr/min à pleine charge |
-| `id_maf_tab` | Calibration du débitmètre : signal brut → débit d'air | 256 valeurs (code 0–255) | 0 à 1024 kg/h, courbe progressive ; ≈ 540 kg/h (code ≈ 213) à pleine charge 6000 tr/min |
-| `id_iga_dec_knk_1__n` | Retrait d'avance par cliquetis | 6 régimes (992–4512 tr/min) | 3,4° sous 1000 tr/min, puis 3,0° |
-| `id_iga_inc_knk__n` | Avance rendue par combustion après cliquetis | 16 régimes (480–6240 tr/min), °/seg | 0,122° à 480 tr/min, 0,047° à 3000, 0,009° au-dessus de 6000 |
-| `id_iga_cycnr_tra_knk__n` | Combustions sans cliquetis avant de rendre l'avance | 4 régimes (704–4224 tr/min) | 10, 12, 14, 16 |
+Lues directement dans le binaire avec l'XDF (auteur Daniel_F., 2015) : valeurs exactes, pleine résolution.
 
-La table 98 a été vérifiée case par case contre un copier-coller TunerPro ; la 91 et la courbe de cliquetis ont été relevées sur capture d'écran.
+| Table | Rôle | Format | Valeurs |
+|---|---|---|---|
+| `ip_iga_ron_98_pl_ivvt__n__maf` | Avance de base, carburant 98 | 20 régimes × 16 charges (mg) | −9,75° à 35,625° |
+| `ip_iga_ron_91_pl_ivvt__n__maf` | Avance de base, carburant 91 | Mêmes axes | −16,875° à 35,625° |
+| `id_iga_dec_knk_1__n` / `id_iga_inc_knk__n` / `id_iga_cycnr_tra_knk__n` | Retrait, récupération, attente après cliquetis | Courbes selon le régime | 3,0–3,375° ; 0,122–0,009° par combustion ; 10–16 combustions |
+| `c_iga_knk_ad_max` / `c_iga_mv_knk_ron` | Retrait maximum / seuil de bascule 98→91 (interprété) | Constantes | −12° / −6° |
+| `ip_tps_sp_pvs__pvs__n` | Consigne du papillon motorisé | 12 pédales × 12 régimes | 0 à 81 °TPS |
+| `id_maf_tab` | Calibration du débitmètre | 256 valeurs | 0 à 1024 kg/h |
+| `ip_ti_tco_1_pl_ivvt_1__n__maf` | Temps d'injection de base | 16 régimes × 12 charges (35–700 mg) | 0,59 à 16,87 ms |
+| `ip_ti_fl__n` | Enrichissement pleine charge | Courbe selon le régime | +7,8 % à +22,3 % |
+| `ip_ti_add_dly__vb` | Temps mort des injecteurs | 8 tensions | 0,77 ms à 12 V, 0,51 ms à 14 V, 0,34 ms à 16 V |
+| `id_pvs_fl__n` / `id_pvs_fl_ivvt__n` / `c_tco_min_fl` | Seuils de pleine charge (injection / VANOS), température minimale | Courbes, constante | 45 → 66,5 °PVS ; 50 → 70 °PVS ; 72 °C |
+| `ip_cam_sp_tco_1/2_in/ex_pl__n__maf_iv` | VANOS charge partielle, chaud / froid | 16 régimes × 12 charges | Admission 126° → 96° (chaud) / 89,6° (froid) ; échappement −105° → −84° |
+| `ip_cam_sp_tco_1/2_in/ex_fl__n` | VANOS pleine charge | Courbes selon le régime | Admission jusqu'à 91,5° (chaud) / 85,5° (froid) vers 2500 tr/min ; échappement −103,5° à −85,9° |
+| `ip_cam_sp_tco_1/2_in/ex_is__n__maf_iv` | VANOS ralenti | 6 régimes × 6 charges | Admission 126° → 104,25° ; échappement −105° → −92,6° |
+| `ip_fac_cam_sp_in/ex_pl/is__tco__tco_st` | Mélange chaud / froid du VANOS | 8 × 8 températures | 1 (froid) sous ≈ 30 °C → 0 (chaud) à 84,75 °C |
+
+### L'injection
+
+Le MS43 ne calcule pas le carburant à partir d'un lambda de consigne : il **lit directement un temps d'injection** selon le régime et la masse d'air (`ip_ti_tco_1_pl_ivvt_1__n__maf`), l'enrichissement progressif à forte charge étant déjà inclus (≈ 0,019 ms/mg à faible charge, 0,023 à forte charge).
+- **Pleine charge** (pédale ≥ `id_pvs_fl__n`, eau ≥ 72 °C) : × (1 + `ip_ti_fl__n`), soit +8 à +22 %.
+- **Temps mort** ajouté selon la tension batterie (`ip_ti_add_dly__vb`).
+- Dans le simulateur, λ est **déduit** du carburant injecté : ≈ 0,99 au ralenti, ≈ 0,86 à pleine charge (débit injecteur calé pour λ = 1 à 3000 tr/min / 250 mg, hypothèse).
+
+### Le VANOS complet
+
+Trois jeux de consignes : **charge partielle** (carte régime × charge), **pleine charge** (courbe selon le régime, au-delà de `id_pvs_fl_ivvt__n`), **ralenti** (petite carte). Chacun existe en version **moteur chaud** (`tco_1`) et **froid** (`tco_2`), mélangées par `ip_fac_cam_sp_…` (100 % froid sous ≈ 30 °C, 0 % à 85 °C) : `consigne = tco_1 + fac × (tco_2 − tco_1)`.
+- Admission : repos 126°, jusqu'à 30° d'avance en charge partielle, 34,5° à pleine charge vers 2500 tr/min, retour au repos à 6500.
+- Échappement : repos −105°, jusqu'à ≈ 21° de décalage à charge partielle moyenne (EGR interne).
 
 **Ce que ces tables apprennent :**
 - Valeurs multiples de 0,375° : tables codées sur 8 bits.
@@ -124,15 +158,16 @@ Hypothèse : « seg » = une combustion **du cylindre concerné**. Si c'était c
 
 ### 4. Encore estimé
 
-| Élément | Valeur actuelle | Table à relever |
+| Élément | Valeur actuelle | Pourquoi |
 |---|---|---|
-| Retrait maximum | 12° | constante `c_iga_…knk…` |
-| Vitesse de l'adaptation octane | −4 % par cliquetis, +2 %/s | `ip_iga_aj_ron_91/98__n__maf` et constantes associées |
-| Consigne VANOS échappement ; variantes à froid (`tco_2`) et ralenti (`_is_`) | formule | `ip_cam_sp_tco_1_ex_pl__n__maf_iv`, `ip_cam_sp_tco_2_…`, `ip_cam_sp_…_is_…` |
-| Injecteurs ; tension du débitmètre (code ÷ 255 × 5 V, supposé) | ≈ 220 cm³/min, 0,75 ms à 14 V | constantes injecteurs |
-| Lambda de consigne, enrichissement à froid | λ 0,88 pleine charge, +45 % à 0 °C | tables `lam` |
-| Papillon → pression collecteur, remplissage ; air de ralenti (2,5 %) ; échelle de la consigne papillon (supposée 81 = 100 %) | formules | pas de table directe (modèle physique) |
-| Limite de cliquetis, couple, frottements | modèle simplifié | propriété du moteur, pas dans le calculateur |
+| Pression collecteur, remplissage, effet du VANOS sur le remplissage | modèle physique simplifié | Propriétés du moteur (le MS43 mesure l'air au débitmètre) |
+| Débit des injecteurs (pour calculer λ) | calé pour λ = 1 à 3000 tr/min, 250 mg | Absent de la calibration |
+| Enrichissement moteur froid | +20 % à 0 °C | Tables candidates `ip_ti_fac_tco__tco`, `ip_ti_tco_ch__tco` |
+| Corrections d'avance air / eau | formules | Tables non relevées |
+| Vitesse de l'adaptation octane | −25 %/s, +2 %/s | À trouver au désassemblage |
+| Vitesse de la came VANOS | 0,15 s (0,7 s à froid) | Hydraulique |
+| Échelle pédale (0–100 % → 0–78 °PVS), air de ralenti 2,5 % | hypothèses | À confirmer |
+| Limite de cliquetis, couple, frottements | modèle simplifié | Propriétés du moteur |
 
 ### 5. Méthode et pièges
 - **Bon XDF pour le bon logiciel** : un XDF MS42 sur un fichier MS43 affiche les noms, mais les valeurs sont fausses.
@@ -144,10 +179,12 @@ Hypothèse : « seg » = une combustion **du cylindre concerné**. Si c'était c
 ## Feuille de route
 
 - [x] Simulateur des stratégies de base
-- [x] Cartographies d'avance 98 / 91, consigne papillon, consigne VANOS admission, régulation de cliquetis (retrait et récupération) et calibration du débitmètre réels intégrés
-- [ ] Relever le reste (VANOS échappement, injecteurs, lambda, retrait maximum) et l'injecter dans le simulateur
-- [ ] Identifier le rôle de `ip_iga_aj_ron_91/98`
-- [ ] Désassembler les routines clés (calcul de charge, cliquetis, VANOS) – IDA avec `c166.cfg` MS43, ou Ghidra + module C166
+- [x] Lecteur d'XDF : toutes les tables lues directement dans le binaire
+- [x] Avance 98 / 91, régulation de cliquetis complète, papillon, débitmètre
+- [x] Injection (ti de base, pleine charge, temps mort) et VANOS complet (pl / fl / is, chaud / froid)
+- [ ] Enrichissement à froid et corrections d'avance air / eau réels
+- [ ] Identifier le rôle de `ip_iga_aj_ron_91/98` et des constantes `c_iga_max/min/inc_ad`
+- [ ] Désassembler les routines clés (charge, cliquetis, VANOS) – IDA avec `c166.cfg` MS43, ou Ghidra + module C166
 - [ ] Choisir la plateforme matérielle (rusEFI recommandé : papillon motorisé + VVT)
 - [ ] Porter / adapter les stratégies dans le firmware rusEFI
 - [ ] Sécurité papillon motorisé : 2 capteurs pédale, 2 capteurs papillon, contrôle de cohérence, coupure
