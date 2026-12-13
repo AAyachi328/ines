@@ -28,7 +28,7 @@ Fonctions gérées par le MS43 : papillon motorisé (EML/EDK), débitmètre à f
 
 Page web autonome (aucune dépendance) qui recalcule 20 fois par seconde la chaîne de calcul d'un DME :
 
-1. Pédale → ouverture du papillon motorisé
+1. Pédale → consigne du papillon motorisé (table réelle `ip_tps_sp_pvs__pvs__n`)
 2. Pression collecteur → taux de remplissage (avec effet VANOS)
 3. Masse d'air par cylindre → **charge relative rl**
 4. Lambda de consigne (enrichissement pleine charge) et enrichissement à froid
@@ -51,6 +51,7 @@ Modèle pédagogique : la structure et la physique sont justes ; les valeurs son
 |---|---|---|---|
 | `ip_iga_ron_98_pl_ivvt__n__maf` | Avance de base, carburant 98 | 20 régimes (320–6500 tr/min) × 16 charges (50–700 mg d'air/cylindre) | De −9,8° (ralenti, pleine charge) à 35,6° (haut régime, faible charge) |
 | `ip_iga_ron_91_pl_ivvt__n__maf` | Avance de base, carburant 91 | Mêmes axes | Jusqu'à ≈ 11° de moins à forte charge (3000 tr/min, 500 mg : 12,4° contre 23,6°) |
+| `ip_tps_sp_pvs__pvs__n` | Consigne du papillon motorisé selon la pédale | 12 positions de pédale (1–78) × 12 régimes (96–6496 tr/min) | 0 à 81 (81 = grand ouvert, en fin de course). Nulle sous ≈ 15 % de pédale à bas régime ; à mi-course, moins d'ouverture au-dessus de 3500 tr/min |
 | `ip_cam_sp_tco_1_in_pl__n__maf_iv` | Consigne VANOS admission (moteur chaud) | 16 régimes (600–6500 tr/min) × 12 charges (50–600 mg) | 126° au repos (ralenti, faible charge), jusqu'à 96° (30° d'avance) vers 2000–3500 tr/min à forte charge, retour vers 126° au-dessus de 5500 tr/min à pleine charge |
 | `id_maf_tab` | Calibration du débitmètre : signal brut → débit d'air | 256 valeurs (code 0–255) | 0 à 1024 kg/h, courbe progressive ; ≈ 540 kg/h (code ≈ 213) à pleine charge 6000 tr/min |
 | `id_iga_dec_knk_1__n` | Retrait d'avance par cliquetis | 6 régimes (992–4512 tr/min) | 3,4° sous 1000 tr/min, puis 3,0° |
@@ -73,6 +74,27 @@ La table 98 a été vérifiée case par case contre un copier-coller TunerPro ; 
 
 Même forme (maximum vers 2000–2500 tr/min à forte charge), la 98 plus négative que la 91. Ce n'est ni l'écart entre les cartos 98 et 91, ni une avance plancher commune. Hypothèse : limite de retrait de la régulation / adaptation du cliquetis, propre à chaque carburant. À confirmer en désassemblant le code qui lit ces adresses, ou auprès de la communauté MS4X.
 
+### Le papillon motorisé (pédale → papillon)
+
+Avec un papillon motorisé, la pédale n'ouvre pas directement le papillon : le calculateur lit une **consigne d'ouverture** dans `ip_tps_sp_pvs__pvs__n`, selon la position de la pédale et le régime.
+
+- **Sous ≈ 15 % de pédale à bas régime, la consigne est nulle** : le papillon principal reste fermé, la régulation de ralenti fournit l'air.
+- **La consigne monte progressivement jusqu'à 81**, atteint en fin de course (pédale 78), à tous les régimes : 81 correspond probablement au papillon grand ouvert.
+- **À mi-course, moins d'ouverture à haut régime** : pédale 37,5 → 52,5 sous 2000 tr/min, 40 au-dessus de 3500 tr/min. La pédale exprime une demande de charge plutôt qu'un angle de papillon.
+- **À très faible pédale et haut régime**, le papillon s'entrouvre légèrement (2 à 4).
+
+| Pédale | Régime | Consigne |
+|---|---|---|
+| 35 % | 3000 tr/min | 40 |
+| 35 % | 1500 tr/min | 45,8 |
+| 10 % | 3000 tr/min | ≈ 0 |
+
+Hypothèses du simulateur : la pédale (0–100 %) correspond directement à l'axe `pvs` ; 81 = 100 % d'ouverture ; air de ralenti fixé à 2,5 %.
+
+Tables voisines :
+- `ip_tps_sp_st_pvs__pvs_av` : consigne au démarrage (pédale 0 / 35 / 50 / 90 → 0 / 0 / 15 / 70).
+- `ip_tps_sp_pvs_add_low_n__n_dif__` : ouverture ajoutée quand le régime tombe sous sa consigne, d'autant plus grande que l'écart est grand (écart −1216 tr/min → +1,25 à +6,5 ; écart +32 → 0). Second axe (−20 à 240) à identifier.
+
 ### 3. Physique et principes généraux
 - Masse d'air par cylindre : loi des gaz parfaits (pression collecteur, température d'air, cylindrée unitaire, remplissage).
 - **Charge relative rl** (notion Bosch / Siemens) : air aspiré rapporté à un cylindre rempli dans les conditions de référence (0 °C, 1013 hPa).
@@ -90,7 +112,7 @@ Même forme (maximum vers 2000–2500 tr/min à forte charge), la 98 plus négat
 | Consigne VANOS échappement ; variantes à froid (`tco_2`) et ralenti (`_is_`) | formule | `ip_cam_sp_tco_1_ex_pl__n__maf_iv`, `ip_cam_sp_tco_2_…`, `ip_cam_sp_…_is_…` |
 | Injecteurs ; tension du débitmètre (code ÷ 255 × 5 V, supposé) | ≈ 220 cm³/min, 0,75 ms à 14 V | constantes injecteurs |
 | Lambda de consigne, enrichissement à froid | λ 0,88 pleine charge, +45 % à 0 °C | tables `lam` |
-| Pédale → papillon → pression, remplissage | formules | tables `pvs`, `tps` |
+| Papillon → pression collecteur, remplissage ; air de ralenti (2,5 %) ; échelle de la consigne papillon (supposée 81 = 100 %) | formules | pas de table directe (modèle physique) |
 | Limite de cliquetis, couple, frottements | modèle simplifié | propriété du moteur, pas dans le calculateur |
 
 ### 5. Méthode et pièges
@@ -103,7 +125,7 @@ Même forme (maximum vers 2000–2500 tr/min à forte charge), la 98 plus négat
 ## Feuille de route
 
 - [x] Simulateur des stratégies de base
-- [x] Cartographies d'avance 98 / 91, consigne VANOS admission, retrait par cliquetis et calibration du débitmètre réels intégrés
+- [x] Cartographies d'avance 98 / 91, consigne papillon, consigne VANOS admission, retrait par cliquetis et calibration du débitmètre réels intégrés
 - [ ] Relever le reste (récupération cliquetis, VANOS échappement, injecteurs, lambda) et l'injecter dans le simulateur
 - [ ] Identifier le rôle de `ip_iga_aj_ron_91/98`
 - [ ] Désassembler les routines clés (calcul de charge, cliquetis, VANOS) – IDA avec `c166.cfg` MS43, ou Ghidra + module C166

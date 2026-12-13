@@ -29,7 +29,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 </style>
 <header>
 <h1>Banc virtuel <b>M54B30</b> · MS43 430056</h1>
-<p>Tables réelles : avance 98/91, VANOS admission, débitmètre, retrait par cliquetis. Le reste est estimé.</p>
+<p>Tables réelles : avance 98/91, VANOS admission, papillon, débitmètre, retrait par cliquetis. Le reste est estimé.</p>
 <button id="ob">Récapitulatif</button>
 </header>
 
@@ -135,7 +135,7 @@ aside{overflow:auto}
 <thead><tr><th>Étape</th><th>Ce qui se passe</th><th>Calcul</th><th>Origine</th></tr></thead>
 <tbody>
 <tr><td><b>0. Signal débitmètre</b></td><td>Le débitmètre à film chaud envoie une tension ; le calculateur la numérise en un code 0–255 et lit le débit (kg/h) dans <code>id_maf_tab</code>, en interpolant entre deux cases. Le simulateur fait le chemin inverse : il part du débit calculé et affiche le code et la tension que verrait le calculateur.</td><td><code>débit = id_maf_tab[code] ; tension ≈ code ÷ 255 × 5 V</code></td><td><span class="R">réel</span><br>Table réelle ; conversion code → tension supposée</td></tr>
-<tr><td><b>1. Pédale → papillon</b></td><td>Avec un papillon motorisé, la pédale n'ouvre pas directement le papillon : le calculateur traduit la demande du conducteur en ouverture. Courbe progressive pour la douceur en bas de course ; pied levé, une petite ouverture tient le ralenti.</td><td><code>papillon = 2 + 98 × (pédale/100)^1,25 % ; 2,5 % pied levé</code></td><td><span class="E">estimé</span><br>Estimé (tables pvs / tps à relever)</td></tr>
+<tr><td><b>1. Pédale → papillon</b></td><td>Avec un papillon motorisé, la pédale n'ouvre pas directement le papillon : le calculateur lit une consigne d'ouverture selon la pédale et le régime. Sous ≈ 15 % de pédale à bas régime, la consigne est nulle : c'est la régulation de ralenti qui fournit l'air.</td><td><code>consigne = ip_tps_sp_pvs__pvs__n(pédale, N) ; papillon % = max(2,5 ; consigne ÷ 81 × 100)</code></td><td><span class="R">réel</span><br>Table réelle ; échelle et air de ralenti supposés</td></tr>
 <tr><td><b>2. Pression collecteur</b></td><td>Le papillon freine l'air, le moteur l'aspire : la pression dans le collecteur résulte de cet équilibre. À ouverture égale, plus le régime monte, plus le moteur aspire et plus la pression baisse.</td><td><code>section = 0,03 + 0,97 × papillon^1,5 ; p = 1013 × (1 − e^(−8 × section ÷ √(N/1000))) hPa, au plus 98 %</code></td><td><span class="E">estimé</span><br>Modèle simplifié</td></tr>
 <tr><td><b>3. Taux de remplissage</b></td><td>Part du cylindre réellement remplie par rapport à son volume. Il culmine vers 4200 tr/min (accord d'admission), gagne jusqu'à 5 % avec le VANOS avancé vers 3000 tr/min, et baisse à faible pression (gaz brûlés restants).</td><td><code>VE = [0,78 + 0,17 × cloche(N ; 4200 ; 2300)] + 0,05 × (avance came/30) × cloche(N ; 3000 ; 1800) − 0,02 × (avance came/30) × [haut régime] ; × (0,85 + 0,15 × p/1013)</code></td><td><span class="E">estimé</span><br>Estimé</td></tr>
 <tr><td><b>4. Masse d'air par cylindre</b></td><td>Loi des gaz parfaits : la masse d'air dépend de la pression, de la température de la charge (l'air se réchauffe un peu au contact du moteur) et du volume d'un cylindre.</td><td><code>ρ = p ÷ (287 × T) ; T = T air + 12 % × (T eau − T air) ; m = VE × ρ × 0,4965 L</code></td><td><span class="P">physique</span><br>Physique</td></tr>
@@ -159,6 +159,7 @@ aside{overflow:auto}
 <tbody>
 <tr><td><code>ip_iga_ron_98_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 98</td><td>20 régimes (320–6500 tr/min) × 16 charges (50–700 mg d'air/cylindre)</td><td>De −9,8° (ralenti, pleine charge) à 35,6° (haut régime, faible charge)</td></tr>
 <tr><td><code>ip_iga_ron_91_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 91</td><td>Mêmes axes</td><td>Jusqu'à environ 11° de moins à forte charge (ex. 3000 tr/min, 500 mg : 12,4° contre 23,6°)</td></tr>
+<tr><td><code>ip_tps_sp_pvs__pvs__n</code></td><td>Consigne du papillon motorisé selon la pédale</td><td>12 positions de pédale (1–78) × 12 régimes (96–6496 tr/min)</td><td>0 à 81 (81 = grand ouvert, atteint en fin de course). Rien sous ≈ 15 % de pédale à bas régime (le ralenti est géré à part) ; à mi-course, moins d'ouverture au-dessus de 3500 tr/min (ex. pédale 37,5 : 52,5 sous 2000 tr/min, 40 au-dessus de 3500)</td></tr>
 <tr><td><code>ip_cam_sp_tco_1_in_pl__n__maf_iv</code></td><td>Consigne VANOS admission (moteur chaud)</td><td>16 régimes (600–6500 tr/min) × 12 charges (50–600 mg)</td><td>126° au repos (ralenti, faible charge), jusqu'à 96° (30° d'avance) vers 2000–3500 tr/min à forte charge, retour vers 126° au-dessus de 5500 tr/min à pleine charge</td></tr>
 <tr><td><code>id_maf_tab</code></td><td>Calibration du débitmètre : signal brut → débit d'air</td><td>256 valeurs (code 0–255)</td><td>0 à 1024 kg/h, courbe progressive ; ≈ 540 kg/h (code ≈ 213) à pleine charge 6000 tr/min</td></tr>
 <tr><td><code>id_iga_dec_knk_1__n</code></td><td>Retrait d'avance par cliquetis</td><td>6 régimes (992–4512 tr/min)</td><td>3,4° sous 1000 tr/min, puis 3,0°</td></tr>
@@ -184,7 +185,7 @@ aside{overflow:auto}
 <tr><td>Consigne VANOS échappement ; variantes à froid (<code>tco_2</code>), au ralenti (<code>_is_</code>)</td><td class="est">formule</td><td><code>ip_cam_sp_tco_1_ex_pl__n__maf_iv</code>, <code>ip_cam_sp_tco_2_…</code>, <code>ip_cam_sp_…_is_…</code></td></tr>
 <tr><td>Injecteurs (débit, temps mort) ; tension du débitmètre (code ÷ 255 × 5 V, supposé)</td><td class="est">≈ 220 cm³/min, 0,75 ms à 14 V</td><td>constantes injecteurs</td></tr>
 <tr><td>Lambda de consigne, enrichissement à froid</td><td class="est">λ 0,88 à pleine charge, +45 % à 0 °C</td><td>tables <code>lam</code></td></tr>
-<tr><td>Pédale → papillon → pression collecteur, remplissage</td><td class="est">formules</td><td>tables pédale / papillon (<code>pvs</code>, <code>tps</code>)</td></tr>
+<tr><td>Papillon → pression collecteur, remplissage ; air de ralenti (2,5 %) ; unité exacte de la consigne papillon (supposée : 81 = 100 %)</td><td class="est">formules</td><td>pas de table directe (modèle physique)</td></tr>
 <tr><td>Limite de cliquetis, couple, frottements</td><td class="est">modèle physique simplifié</td><td>pas dans le calculateur (propriété du moteur)</td></tr>
 </tbody></table></div>
 
@@ -217,6 +218,8 @@ aside{overflow:auto}
 <li><code>id_iga_tra_dec__n</code> / <code>id_iga_tra_inc__n</code> : réglages équivalents en transitoire (accélération, décélération).</li>
 <li><code>id_iga_egr_mon2__idx</code>, <code>id_iga_igc_mon2__idx</code>, <code>id_iga_lgrd_st_aj__n</code> : surveillance / diagnostic.</li>
 <li><code>ip_cam_sp_tco_2_…</code> (variante moteur froid), <code>ip_cam_sp_…_is_…</code> (ralenti), <code>ip_cam_sp_tco_1_ex_pl__n__maf_iv</code> (VANOS échappement).</li>
+<li><code>ip_tps_sp_st_pvs__pvs_av</code> : consigne papillon au démarrage (pédale 0 / 35 / 50 / 90 → 0 / 0 / 15 / 70).</li>
+<li><code>ip_tps_sp_pvs_add_low_n__n_dif__</code> : ouverture ajoutée à bas régime, d'autant plus grande que le régime est sous sa consigne (écart −1216 → +1,25 à +6,5 ; écart +32 → 0) ; le second axe (−20 à 240) reste à identifier.</li>
 <li><code>ldp_id_maf_tab_1/_2</code> : probablement variantes ou corrections de la courbe du débitmètre.</li>
 <li>Pour les tables VANOS : <code>sp</code> = consigne, <code>in</code>/<code>ex</code> = admission/échappement, <code>tco_1</code>/<code>tco_2</code> = variantes selon la température d'eau.</li>
 </ul>
@@ -410,13 +413,16 @@ const advMix=(r,mg)=>fac*advMap(r,mg)+(1-fac)*adv91(r,mg);
 const CAM_N=[600,1000,1200,1500,1600,2000,2500,3000,3500,3900,4100,4500,4800,5500,6000,6500];
 const CAM_M=[50,75,100,125,175,250,325,400,450,500,550,600];
 const CAM=[[126.0,126.0,125.62,124.88,123.0,118.88,113.25,106.5,105.0,104.25,104.25,104.25],[126.0,126.0,125.25,124.5,122.62,118.5,112.88,106.5,105.0,104.25,104.25,104.25],[126.0,125.62,124.88,124.12,122.25,118.12,112.5,105.75,104.25,103.5,103.5,103.5],[125.62,124.88,123.75,122.62,120.38,115.88,110.25,103.88,99.75,98.62,98.25,98.25],[125.25,124.5,123.38,121.88,119.25,114.75,109.5,102.75,98.62,97.5,97.12,97.12],[124.5,123.38,122.25,120.38,117.38,112.5,107.25,101.25,97.5,96.75,96.38,96.38],[123.38,122.25,120.75,118.88,114.38,107.62,102.0,98.25,97.12,96.38,96.0,96.0],[122.62,121.12,120.0,117.75,112.12,103.5,99.38,97.5,96.75,96.38,96.0,96.0],[121.12,119.62,117.75,116.25,111.0,102.0,99.0,98.25,97.5,97.12,96.75,96.75],[119.25,117.75,116.62,114.75,108.75,100.12,99.0,99.75,100.5,100.5,100.5,100.5],[118.12,116.25,114.75,112.88,105.0,99.75,99.38,101.62,102.38,102.75,102.75,102.75],[116.62,112.12,109.5,105.0,100.12,99.75,103.12,105.0,105.0,103.88,103.5,103.5],[116.25,111.75,107.25,102.38,99.38,100.12,105.0,109.5,110.25,110.25,110.25,110.25],[115.5,111.38,107.62,102.75,99.75,101.25,106.5,116.25,118.5,118.88,119.25,119.25],[115.12,112.12,109.5,107.25,100.88,102.0,108.0,119.25,122.62,123.38,123.75,123.75],[115.12,115.5,113.62,110.25,101.25,102.38,108.75,122.62,125.25,126.0,126.0,126.0]];
+// ip_tps_sp_pvs__pvs__n : consigne papillon réelle 430056 (pédale pvs × régime → 0–81)
+const PVS=[1,7.5,12.501,15,17.499,20.001,22.5,24.999,30,37.5,60,78.01],TPN=[96,416,576,1184,1408,1600,2016,2496,3488,4512,5504,6496];
+const TPS=[[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,2.0],[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.8,2.499],[1.0,0.751,0.0,0.0,0.0,0.0,0.0,0.399,0.399,1.0,2.701,3.9],[1.5,1.0,0.0,0.0,0.0,0.15,0.35,0.699,2.401,4.299,5.001,5.801],[1.699,1.699,1.699,1.699,2.1,3.25,4.001,4.4,5.599,7.0,7.399,8.101],[5.25,5.25,5.25,5.25,6.249,7.5,8.35,8.8,9.199,9.5,9.8,9.8],[11.75,11.75,11.75,11.75,12.001,12.501,13.0,13.4,13.801,13.801,13.801,13.801],[16.75,16.75,16.75,16.75,17.0,17.499,17.75,17.999,17.999,17.999,17.999,17.999],[32.499,32.499,32.499,32.499,32.499,32.499,32.499,32.0,28.5,28.0,28.0,28.0],[52.5,52.5,52.5,52.5,52.5,52.5,52.5,50.001,39.999,39.999,39.999,39.999],[77.499,77.499,77.499,77.499,77.499,77.499,77.499,75.0,69.999,69.999,69.999,69.999],[81.0,81.0,81.0,81.0,81.0,81.0,81.0,81.0,81.0,81.0,81.0,81.0]];
 const lut2=(NA,MA,T,r,mg)=>{const[i,a]=idx(NA,r),[j,b]=idx(MA,mg);return T[i][j]*(1-a)*(1-b)+T[i+1][j]*a*(1-b)+T[i][j+1]*(1-a)*b+T[i+1][j+1]*a*b};
 const vinMap=(r,mg)=>126-lut2(CAM_N,CAM_M,CAM,r,mg); // avance par rapport au repos, 0–30°
 const vexMap=(r,rl)=>28*bell(r,2500,1800)*clamp(1-Math.abs(rl/100-0.4)*2,0,1);
 
 const VC=0.4965e-3; // cylindrée unitaire m3
 function model(S,vinA){
- const thr=S.ped===0?2.5:2+98*Math.pow(S.ped/100,1.25);
+ const tsp=lut2(PVS,TPN,TPS,S.ped,S.rpm),thr=Math.max(2.5,tsp/81*100); // 2,5 % : air de ralenti (estimé)
  const eff=0.03+0.97*Math.pow(thr/100,1.5);
  const pr=Math.min(0.98,1-Math.exp(-eff*8/Math.sqrt(S.rpm/1000)));
  const map=1013*pr;
@@ -440,7 +446,7 @@ function model(S,vinA){
  const cClt=(S.clt<60?3*(60-S.clt)/60*(1-l):0)-(S.clt>105?0.3*(S.clt-105):0);
  const advT=advB+S.off+cIat+cClt;
  const KL=a98+3+(S.oct-95)*1.2-0.07*Math.max(0,S.iat-25)*l-0.12*Math.max(0,S.clt-95)*l+14*(1-ss(40,85,rl));
- return {thr,map,ve,mair,rl,maf,lam,wu,mf,dead,ti,duty,advB,cIat,cClt,advT,KL};
+ return {tsp,thr,map,ve,mair,rl,maf,lam,wu,mf,dead,ti,duty,advB,cIat,cClt,advT,KL};
 }
 
 const SP=[0.4,-0.6,0.2,-1.0,0.6,0];
@@ -544,7 +550,7 @@ function render(){
  $('cyl').innerHTML=ret.map((r,i)=>`<div class="cyl"><b>Cyl ${i+1}</b><div class="bar"><i style="width:${r/12*100}%"></i></div><span>−${f(r,1)}° · ${kc[i]} cliq.</span></div>`).join('');
  const C=[
   ['0. Signal débitmètre ('+f(m.maf*3.6,1)+' kg/h) : code '+f(mafCode(m.maf*3.6),1)+' / 255, ≈ '+f(mafCode(m.maf*3.6)/255*5,2)+' V (id_maf_tab)','lu → '+f(m.maf,1)+' g/s'],
-  ['1. Pédale → ouverture du papillon motorisé',f(m.thr,1)+' %'],
+  ['1. Pédale → consigne papillon (ip_tps_sp_pvs, '+f(m.tsp,1)+' / 81)',f(m.thr,1)+' %'],
   ['2. Pression dans le collecteur',f(m.map)+' hPa'],
   ['3. Taux de remplissage (avec effet VANOS)',f(m.ve*100,1)+' %'],
   ['4. Masse d\'air par cylindre et par cycle',f(m.mair,1)+' mg'],
