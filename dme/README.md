@@ -33,45 +33,77 @@ Page web autonome (aucune dépendance) qui recalcule 20 fois par seconde la cha�
 3. Masse d'air par cylindre → **charge relative rl**
 4. Lambda de consigne (enrichissement pleine charge) et enrichissement à froid
 5. Masse de carburant → **temps d'injection ti** (avec temps mort selon la tension batterie)
-6. **Avance** : cartographie de base + corrections air, eau et réglage
-7. **Régulation de cliquetis** par cylindre : retrait de 3° par cliquetis (12° maxi), récupération de 1,2°/s
+6. **Avance** : vraies cartographies 98 et 91 du 430056, mélangées selon l'**adaptation octane**, + corrections air, eau et réglage
+7. **Régulation de cliquetis** par cylindre : retrait réel du 430056 (3,0°, 3,4° sous 1000 tr/min), 12° maxi, récupération 1,2°/s (estimées)
 8. **VANOS** admission et échappement : consigne cartographiée, position réelle avec retard (plus lent à froid)
 
 Réglages : régime (imposé, comme sur un banc), pédale, température d'air, température d'eau, tension batterie, indice d'octane, avance ajoutée. Interrupteurs pour couper la régulation de cliquetis et le VANOS.
 
-> Les cartographies du simulateur sont des formules plausibles pour un M54, **pas les vraies tables du 430056**.
+> Les cartographies d'avance et le retrait par cliquetis sont les **vraies valeurs du 430056**. Le reste est encore estimé (voir ci-dessous).
 
 ## Sur quoi repose le simulateur
 
-**Rien dans le simulateur ne vient du dump ni du XDF 430056.** C'est un modèle pédagogique : la structure et la physique sont justes, les chiffres sont des estimations.
+Modèle pédagogique : la structure et la physique sont justes ; les valeurs sont remplacées une à une par celles du calculateur, relevées avec TunerPro.
 
-### 1. Sources vérifiées
-- **Liste des fonctions** : documentation de formation BMW (ST055, ST034). Elle énumère ce que gère le MS43 (papillon motorisé, débitmètre à film chaud, double VANOS, allumage, cliquetis, lambda). Elle donne la structure du simulateur, pas les valeurs.
-- **Le moteur** : M54B30, 3 litres, 6 cylindres.
+### 1. Valeurs réelles du 430056
 
-### 2. Physique et principes généraux de gestion moteur
-- Masse d'air par cylindre : loi des gaz parfaits (pression collecteur, température de l'air, cylindrée unitaire, taux de remplissage).
-- **Charge relative rl** (notion Bosch / Siemens) : air réellement aspiré, rapporté à un cylindre rempli d'air dans les conditions de référence (0 °C, 1013 hPa).
-- Carburant = air / (14,7 × lambda de consigne).
-- Temps d'injection = masse de carburant / débit injecteur + temps mort (qui augmente quand la tension batterie baisse).
-- Régulation de cliquetis : retrait d'avance sur le seul cylindre qui cogne, puis récupération progressive.
-- VANOS : consigne cartographiée selon régime et charge, came qui la suit avec un retard (plus lent quand l'huile est froide).
+| Table | Rôle | Format | Ce qu'on y voit |
+|---|---|---|---|
+| `ip_iga_ron_98_pl_ivvt__n__maf` | Avance de base, carburant 98 | 20 régimes (320–6500 tr/min) × 16 charges (50–700 mg d'air/cylindre) | De −9,8° (ralenti, pleine charge) à 35,6° (haut régime, faible charge) |
+| `ip_iga_ron_91_pl_ivvt__n__maf` | Avance de base, carburant 91 | Mêmes axes | Jusqu'à ≈ 11° de moins à forte charge (3000 tr/min, 500 mg : 12,4° contre 23,6°) |
+| `id_iga_dec_knk_1__n` | Retrait d'avance par cliquetis | 6 régimes (992–4512 tr/min) | 3,4° sous 1000 tr/min, puis 3,0° |
 
-### 3. Valeurs inventées pour être plausibles (à remplacer)
-- **Cartographies d'avance et de VANOS** : formules avec des ordres de grandeur réalistes (≈ 13° au ralenti, ≈ 18° à pleine charge à 4000 tr/min).
-- **Pédale → papillon → pression collecteur**, et courbe de remplissage selon le régime.
-- **Limite de cliquetis** et effet de l'octane et des températures.
-- **Réglages de la régulation de cliquetis** : 3° par cliquetis, 12° maxi, 1,2°/s de récupération (valeurs typiques, pas celles du MS43).
-- **Débit des injecteurs** (≈ 220 cm³/min) et temps mort : supposés, non vérifiés pour le M54.
-- **Enrichissements** : pleine charge vers lambda 0,88, moteur froid.
-- **Calcul du couple** (point d'avance optimal, frottements) : calé pour ≈ 300 Nm, valeur d'usine du M54B30.
+La table 98 a été vérifiée case par case contre un copier-coller TunerPro ; la 91 et la courbe de cliquetis ont été relevées sur capture d'écran.
 
-**Prochaine étape** : remplacer les éléments de la partie 3 par les tables lues dans le dump avec TunerPro, en commençant par les cartographies d'avance et de VANOS.
+**Ce que ces tables apprennent :**
+- Valeurs multiples de 0,375° : tables codées sur 8 bits.
+- L'axe de charge est la **masse d'air par cylindre (mg)**, issue du débitmètre.
+- Très peu d'avance, voire du retard, sous 1000 tr/min à forte charge : protection contre le cliquetis.
+- Le calculateur ne connaît pas l'octane : il glisse de la carto 98 vers la 91 selon le cliquetis détecté (adaptation).
+- Cliquetis corrigé cylindre par cylindre, par pas fixes de 3°.
+
+### 2. Tables relevées, rôle à confirmer
+
+| Table | Adresse (bloc 64 Ko / dump 512 Ko) | Format | Valeurs |
+|---|---|---|---|
+| `ip_iga_aj_ron_91__n__maf` | 0x6B59 / 0x76B59 | 8 régimes (608–6208) × 6 charges (98–425 mg) | −7,5° à −24,4° |
+| `ip_iga_aj_ron_98__n__maf` | 0x6B89 / 0x76B89 | Mêmes axes | −7,5° à −28,1° |
+
+Même forme (maximum vers 2000–2500 tr/min à forte charge), la 98 plus négative que la 91. Ce n'est ni l'écart entre les cartos 98 et 91, ni une avance plancher commune. Hypothèse : limite de retrait de la régulation / adaptation du cliquetis, propre à chaque carburant. À confirmer en désassemblant le code qui lit ces adresses, ou auprès de la communauté MS4X.
+
+### 3. Physique et principes généraux
+- Masse d'air par cylindre : loi des gaz parfaits (pression collecteur, température d'air, cylindrée unitaire, remplissage).
+- **Charge relative rl** (notion Bosch / Siemens) : air aspiré rapporté à un cylindre rempli dans les conditions de référence (0 °C, 1013 hPa).
+- Carburant = air / (14,7 × lambda de consigne) ; temps d'injection = carburant / débit injecteur + temps mort.
+- VANOS : consigne cartographiée, came qui la suit avec un retard (plus lent huile froide).
+- Liste des fonctions : documentation de formation BMW (ST055, ST034).
+
+### 4. Encore estimé
+
+| Élément | Valeur actuelle | Table à relever |
+|---|---|---|
+| Récupération après cliquetis | 1,2°/s | `id_iga_inc_knk__n`, `id_iga_cycnr_tra_knk__n` |
+| Retrait maximum | 12° | constante `c_iga_…knk…` |
+| Vitesse de l'adaptation octane | −4 % par cliquetis, +2 %/s | `ip_iga_aj_ron_91/98__n__maf` et constantes associées |
+| Consignes VANOS admission / échappement | formules | tables `cam` / `vanos` |
+| Débitmètre, injecteurs | ≈ 220 cm³/min, 0,75 ms à 14 V | `id_maf_tab`, constantes injecteurs |
+| Lambda de consigne, enrichissement à froid | λ 0,88 pleine charge, +45 % à 0 °C | tables `lam` |
+| Pédale → papillon → pression, remplissage | formules | tables `pvs`, `tps` |
+| Limite de cliquetis, couple, frottements | modèle simplifié | propriété du moteur, pas dans le calculateur |
+
+### 5. Méthode et pièges
+- **Bon XDF pour le bon logiciel** : un XDF MS42 sur un fichier MS43 affiche les noms, mais les valeurs sont fausses.
+- **Bonne taille de fichier** : un XDF « 64 Ko » attend le seul bloc de calibration. Sur un dump de 512 Ko, extraire `0x70000–0x7FFFF` (fichier `_Partial.bin`), sinon TunerPro lit du code (axes à 8160 partout).
+- **Contrôle visuel** : axes croissants et valeurs qui varient en douceur = lecture correcte.
+- **Noms Siemens** : `c_` constante, `id_` courbe, `ip_` cartographie ; après `__`, les axes (`n` régime, `maf` charge, `tco` eau). `iga` allumage, `knk` cliquetis, `dec`/`inc` retirer/rendre.
+- Le fichier étudié (`Logger_EWSSignatur_CHKSoff`) est déjà modifié ; un dump d'origine reste la référence.
 
 ## Feuille de route
 
 - [x] Simulateur des stratégies de base
-- [ ] Relever les vraies cartographies du 430056 (TunerPro + XDF) et les injecter dans le simulateur
+- [x] Cartographies d'avance 98 / 91 et retrait par cliquetis réels intégrés
+- [ ] Relever le reste (récupération cliquetis, VANOS, injecteurs, lambda) et l'injecter dans le simulateur
+- [ ] Identifier le rôle de `ip_iga_aj_ron_91/98`
 - [ ] Désassembler les routines clés (calcul de charge, cliquetis, VANOS) – IDA avec `c166.cfg` MS43, ou Ghidra + module C166
 - [ ] Choisir la plateforme matérielle (rusEFI recommandé : papillon motorisé + VVT)
 - [ ] Porter / adapter les stratégies dans le firmware rusEFI
