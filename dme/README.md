@@ -66,13 +66,17 @@ Lues directement dans le binaire avec l'XDF (auteur Daniel_F., 2015) : valeurs e
 
 | Table | Rôle | Format | Valeurs |
 |---|---|---|---|
-| `ip_iga_ron_98_pl_ivvt__n__maf` | Avance de base, carburant 98 | 20 régimes × 16 charges (mg) | −9,75° à 35,625° |
-| `ip_iga_ron_91_pl_ivvt__n__maf` | Avance de base, carburant 91 | Mêmes axes | −16,875° à 35,625° |
+| `ip_iga_tco_1_pl_ivvt__n__maf` | Avance de base, moteur chaud | 20 régimes × 16 charges | −4,1° à 40,1° |
+| `ip_iga_optm_tco_1/2__n__maf` | Avance optimale (couple maximal) | 16 régimes × 12 charges | jusqu'à 58,1° (chaud) / 53,6° (froid) |
+| `ip_iga_tco_is__tco` | Avance ajoutée au ralenti à froid | Courbe T eau | +3° à −30 °C, 0 au-dessus de 10 °C |
+| `ip_iga_ron_98_pl_ivvt__n__maf` | Limite d'avance octane, carburant 98 | 20 régimes × 16 charges (mg) | −9,75° à 35,625° |
+| `ip_iga_ron_91_pl_ivvt__n__maf` | Limite d'avance octane, carburant 91 | Mêmes axes | −16,875° à 35,625° |
 | `id_iga_dec_knk_1__n` / `id_iga_inc_knk__n` / `id_iga_cycnr_tra_knk__n` | Retrait, récupération, attente après cliquetis | Courbes selon le régime | 3,0–3,375° ; 0,122–0,009° par combustion ; 10–16 combustions |
 | `c_iga_knk_ad_max` / `c_iga_mv_knk_ron` | Retrait maximum / seuil de bascule 98→91 (interprété) | Constantes | −12° / −6° |
 | `ip_tps_sp_pvs__pvs__n` | Consigne du papillon motorisé | 12 pédales × 12 régimes | 0 à 81 °TPS |
 | `id_maf_tab` | Calibration du débitmètre | 256 valeurs | 0 à 1024 kg/h |
-| `ip_ti_tco_1_pl_ivvt_1__n__maf` | Temps d'injection de base | 16 régimes × 12 charges (35–700 mg) | 0,59 à 16,87 ms |
+| `ip_ti_tco_1/2_pl_ivvt_1__n__maf` + `ip_ti_fac_tco__tco` | Temps d'injection de base chaud / froid et leur mélange | 16 régimes × 12 charges (35–700 mg) | 0,59 à 16,87 ms |
+| `ip_ti_tco_wup__tco__tco_st` × `ip_ti_wup__n__maf` | Enrichissement de mise en température | 8 T eau × 3 T démarrage ; 8 × 8 | 0,88 à −30 °C → 0 à 85 °C ; pondération 0,14–0,96 |
 | `ip_ti_fl__n` | Enrichissement pleine charge | Courbe selon le régime | +7,8 % à +22,3 % |
 | `ip_ti_add_dly__vb` | Temps mort des injecteurs | 8 tensions | 0,77 ms à 12 V, 0,51 ms à 14 V, 0,34 ms à 16 V |
 | `id_pvs_fl__n` / `id_pvs_fl_ivvt__n` / `c_tco_min_fl` | Seuils de pleine charge (injection / VANOS), température minimale | Courbes, constante | 45 → 66,5 °PVS ; 50 → 70 °PVS ; 72 °C |
@@ -81,10 +85,22 @@ Lues directement dans le binaire avec l'XDF (auteur Daniel_F., 2015) : valeurs e
 | `ip_cam_sp_tco_1/2_in/ex_is__n__maf_iv` | VANOS ralenti | 6 régimes × 6 charges | Admission 126° → 104,25° ; échappement −105° → −92,6° |
 | `ip_fac_cam_sp_in/ex_pl/is__tco__tco_st` | Mélange chaud / froid du VANOS | 8 × 8 températures | 1 (froid) sous ≈ 30 °C → 0 (chaud) à 84,75 °C |
 
+### L'avance à l'allumage
+
+Le MS43 a trois familles de cartographies d'avance :
+- **la carto de base** `ip_iga_tco_1_pl_ivvt__n__maf` (moteur chaud, jusqu'à 40°) ;
+- **deux cartos limites selon l'octane**, `ip_iga_ron_98` et `ip_iga_ron_91`, mélangées par l'adaptation octane ;
+- **l'avance optimale** `ip_iga_optm_tco_1/2` (jusqu'à 58°), qui sert au modèle de couple.
+
+Dans le simulateur, **avance appliquée = minimum (carto de base ; limite octane)** : la base presque partout, la limite octane à charge moyenne / forte vers 2000–4000 tr/min (jusqu'à 5,6° de moins à 3000 tr/min). Cette règle du minimum est une interprétation, à confirmer au désassemblage.
+
+Aucune table de correction d'avance en régime établi selon la température d'air ou d'eau n'a été trouvée (la régulation de cliquetis s'en charge) ; seule `ip_iga_tco_is__tco` ajoute de l'avance au ralenti à froid.
+
 ### L'injection
 
-Le MS43 ne calcule pas le carburant à partir d'un lambda de consigne : il **lit directement un temps d'injection** selon le régime et la masse d'air (`ip_ti_tco_1_pl_ivvt_1__n__maf`), l'enrichissement progressif à forte charge étant déjà inclus (≈ 0,019 ms/mg à faible charge, 0,023 à forte charge).
+Le MS43 ne calcule pas le carburant à partir d'un lambda de consigne : il **lit directement un temps d'injection** selon le régime et la masse d'air, dans deux tables moteur chaud / froid (`ip_ti_tco_1/2_pl_ivvt_1__n__maf`) mélangées par `ip_ti_fac_tco__tco` (0 % « chaud » à 30 °C, 100 % à 85 °C), l'enrichissement progressif à forte charge étant déjà inclus (≈ 0,019 ms/mg à faible charge, 0,023 à forte charge).
 - **Pleine charge** (pédale ≥ `id_pvs_fl__n`, eau ≥ 72 °C) : × (1 + `ip_ti_fl__n`), soit +8 à +22 %.
+- **Mise en température** : × (1 + `ip_ti_tco_wup`(T eau, T démarrage) × `ip_ti_wup`(régime, charge)) (multiplication interprétée).
 - **Temps mort** ajouté selon la tension batterie (`ip_ti_add_dly__vb`).
 - Dans le simulateur, λ est **déduit** du carburant injecté : ≈ 0,99 au ralenti, ≈ 0,86 à pleine charge (débit injecteur calé pour λ = 1 à 3000 tr/min / 250 mg, hypothèse).
 
@@ -162,8 +178,7 @@ Hypothèse : « seg » = une combustion **du cylindre concerné**. Si c'était c
 |---|---|---|
 | Pression collecteur, remplissage, effet du VANOS sur le remplissage | modèle physique simplifié | Propriétés du moteur (le MS43 mesure l'air au débitmètre) |
 | Débit des injecteurs (pour calculer λ) | calé pour λ = 1 à 3000 tr/min, 250 mg | Absent de la calibration |
-| Enrichissement moteur froid | +20 % à 0 °C | Tables candidates `ip_ti_fac_tco__tco`, `ip_ti_tco_ch__tco` |
-| Corrections d'avance air / eau | formules | Tables non relevées |
+| Règle « avance = minimum (base ; limite octane) », T démarrage = T eau | interprétations | À confirmer au désassemblage |
 | Vitesse de l'adaptation octane | −25 %/s, +2 %/s | À trouver au désassemblage |
 | Vitesse de la came VANOS | 0,15 s (0,7 s à froid) | Hydraulique |
 | Échelle pédale (0–100 % → 0–78 °PVS), air de ralenti 2,5 % | hypothèses | À confirmer |
@@ -182,7 +197,7 @@ Hypothèse : « seg » = une combustion **du cylindre concerné**. Si c'était c
 - [x] Lecteur d'XDF : toutes les tables lues directement dans le binaire
 - [x] Avance 98 / 91, régulation de cliquetis complète, papillon, débitmètre
 - [x] Injection (ti de base, pleine charge, temps mort) et VANOS complet (pl / fl / is, chaud / froid)
-- [ ] Enrichissement à froid et corrections d'avance air / eau réels
+- [x] Avance de base, avance optimale, mise en température et injection chaud / froid réels
 - [ ] Identifier le rôle de `ip_iga_aj_ron_91/98` et des constantes `c_iga_max/min/inc_ad`
 - [ ] Désassembler les routines clés (charge, cliquetis, VANOS) – IDA avec `c166.cfg` MS43, ou Ghidra + module C166
 - [ ] Choisir la plateforme matérielle (rusEFI recommandé : papillon motorisé + VVT)
