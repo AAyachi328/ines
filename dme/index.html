@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Simulateur DME M54</title>
-<meta name="claude:search" content="Simulateur interactif des stratégies de gestion d'un moteur essence six cylindres, inspiré d'un calculateur Siemens MS43. On règle le régime, la pédale, les températures, l'octane et l'avance, et l'on voit en direct la charge, l'injection, l'avance par cylindre, la régulation de cliquetis et le calage variable. Façon banc moteur, avec courbes en temps réel et cartographies.">
+<meta name="claude:search" content="Simulateur interactif des stratégies de gestion d'un moteur essence six cylindres, inspiré d'un calculateur Siemens MS43. On règle le régime, la pédale, les températures, l'octane et l'avance, et l'on voit en direct la charge, l'injection, l'avance par cylindre, la régulation de cliquetis et le calage variable. Façon banc moteur, avec courbes en temps réel, les vraies cartographies d'avance du logiciel 430056 et un récapitulatif des valeurs réelles et estimées.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -28,7 +28,7 @@ header p{margin:6px 0 0;max-width:70ch;opacity:.8;font-size:15px}
 </style>
 <header><div class="wrap">
 <h1>Banc moteur virtuel : <b>M54B30</b> et stratégies type MS43</h1>
-<p>Le régime est imposé, comme sur un banc. Tu bouges les curseurs, le calculateur recalcule la charge, l'injection, l'avance et le VANOS 20 fois par seconde. Les valeurs sont plausibles pour ce moteur, mais ce ne sont pas les vraies tables du 430056.</p>
+<p>Le régime est imposé, comme sur un banc. Tu bouges les curseurs, le calculateur recalcule la charge, l'injection, l'avance et le VANOS 20 fois par seconde. Les cartographies d'avance de base sont les vraies tables du 430056 (98 et 91 RON) ; les autres valeurs sont encore des estimations plausibles.</p>
 </div></header>
 
 <style>
@@ -93,7 +93,7 @@ canvas{display:block;width:100%}
 <section class="pn">
 <h2>Retrait d'avance par cylindre</h2>
 <div id="cyl"></div>
-<p class="mut" style="font-size:13px;margin:8px 0 0">À chaque cliquetis, le calculateur retire 3° (12° au maximum), puis rend 1,2° par seconde. Le cylindre 4 est réglé un peu plus sensible, comme un cylindre qui chauffe davantage.</p>
+<p class="mut" style="font-size:13px;margin:8px 0 0">À chaque cliquetis, le calculateur retire 3,0° (3,4° sous 1000 tr/min, courbe réelle id_iga_dec_knk_1__n), 12° au maximum (estimation), puis rend 1,2° par seconde. Le cylindre 4 est réglé un peu plus sensible, comme un cylindre qui chauffe davantage.</p>
 </section>
 <section class="pn">
 <h2>VANOS : consigne et position réelle</h2>
@@ -103,7 +103,7 @@ canvas{display:block;width:100%}
 </div>
 
 <div class="two">
-<section class="pn"><h2>Cartographie d'avance de base</h2><canvas id="ma" style="height:220px"></canvas></section>
+<section class="pn"><h2>Cartographie d'avance de base — réelle 430056</h2><canvas id="ma" style="height:220px"></canvas><p class="mut" style="font-size:13px;margin:6px 0 0">Mélange de ip_iga_ron_98_pl_ivvt et ip_iga_ron_91_pl_ivvt selon l'adaptation octane. Le calculateur ne connaît pas l'octane : trop de cliquetis le fait glisser vers la carto 91, puis il remonte lentement vers la 98. Axe vertical : mg d'air par cylindre.</p></section>
 <section class="pn"><h2>Cartographie VANOS admission</h2><canvas id="mv" style="height:220px"></canvas></section>
 </div>
 
@@ -118,6 +118,66 @@ canvas{display:block;width:100%}
 </section>
 </div>
 </main>
+
+<style>
+#recap{padding-bottom:32px}
+#recap h2{font-size:30px;margin:8px 0 12px}
+#recap h3{font:700 20px/1.2 "Barlow Condensed",sans-serif;margin:18px 0 6px}
+#recap p,#recap li{max-width:80ch}
+#recap table{width:100%;border-collapse:collapse;font-size:14px;background:var(--pn)}
+#recap th,#recap td{border:1px solid var(--line);padding:6px 8px;text-align:start;vertical-align:top}
+#recap th{background:var(--bg)}
+.ok{color:var(--air);font-weight:600}.est{color:var(--acc);font-weight:600}
+#recap code{font-size:13px;overflow-wrap:anywhere}
+#recap .scroll{overflow-x:auto}
+#recap table{min-width:560px}
+</style>
+<section id="recap" class="wrap">
+<h2>Récapitulatif : ce qui vient du calculateur, ce qui est estimé</h2>
+<p>Le simulateur part d'un modèle pédagogique dont les valeurs sont remplacées, une à une, par celles relevées dans le calculateur Siemens MS43, logiciel 430056, avec TunerPro.</p>
+
+<h3>Valeurs réelles du 430056</h3>
+<div class="scroll"><table>
+<thead><tr><th>Table</th><th>Rôle</th><th>Format</th><th>Ce qu'on y voit</th></tr></thead>
+<tbody>
+<tr><td><code>ip_iga_ron_98_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 98</td><td>20 régimes (320–6500 tr/min) × 16 charges (50–700 mg d'air/cylindre)</td><td>De −9,8° (ralenti, pleine charge) à 35,6° (haut régime, faible charge)</td></tr>
+<tr><td><code>ip_iga_ron_91_pl_ivvt__n__maf</code></td><td>Avance de base, carburant 91</td><td>Mêmes axes</td><td>Jusqu'à environ 11° de moins à forte charge (ex. 3000 tr/min, 500 mg : 12,4° contre 23,6°)</td></tr>
+<tr><td><code>id_iga_dec_knk_1__n</code></td><td>Retrait d'avance par cliquetis</td><td>6 régimes (992–4512 tr/min)</td><td>3,4° sous 1000 tr/min, puis 3,0°</td></tr>
+</tbody></table></div>
+<p>La table 98 a été vérifiée case par case contre un copier-coller TunerPro. La 91 et la courbe de cliquetis ont été relevées sur capture d'écran.</p>
+
+<h3>Ce que les tables apprennent sur la stratégie BMW</h3>
+<ul>
+<li>Les valeurs sont des multiples de 0,375° : tables codées sur 8 bits.</li>
+<li>L'axe de charge des cartographies d'avance est la <b>masse d'air par cylindre en mg</b>, issue du débitmètre, et non la pression collecteur.</li>
+<li>Très peu d'avance, voire du retard, sous 1000 tr/min à forte charge : protection contre le cliquetis à bas régime.</li>
+<li>Le calculateur ne connaît pas l'octane du carburant. Il possède deux cartographies (98 et 91) et glisse de l'une vers l'autre selon le cliquetis qu'il détecte (adaptation, tables <code>ip_iga_aj_ron_91/98</code>).</li>
+<li>Le cliquetis est corrigé cylindre par cylindre, par pas fixes de 3°.</li>
+</ul>
+
+<h3>Ce qui reste estimé</h3>
+<div class="scroll"><table>
+<thead><tr><th>Élément</th><th>Valeur actuelle</th><th>Table à relever</th></tr></thead>
+<tbody>
+<tr><td>Récupération après cliquetis</td><td class="est">1,2°/s</td><td><code>id_iga_inc_knk__n</code>, <code>id_iga_cycnr_tra_knk__n</code></td></tr>
+<tr><td>Retrait maximum</td><td class="est">12°</td><td>constante <code>c_iga_…knk…</code></td></tr>
+<tr><td>Vitesse de l'adaptation octane</td><td class="est">−4 % par cliquetis, +2 %/s</td><td><code>ip_iga_aj_ron_91/98__n__maf</code> et constantes associées</td></tr>
+<tr><td>Consignes VANOS admission / échappement</td><td class="est">formules</td><td>tables contenant <code>cam</code> / <code>vanos</code></td></tr>
+<tr><td>Débitmètre, injecteurs (débit, temps mort)</td><td class="est">≈ 220 cm³/min, 0,75 ms à 14 V</td><td><code>id_maf_tab</code>, constantes injecteurs</td></tr>
+<tr><td>Lambda de consigne, enrichissement à froid</td><td class="est">λ 0,88 à pleine charge, +45 % à 0 °C</td><td>tables <code>lam</code></td></tr>
+<tr><td>Pédale → papillon → pression collecteur, remplissage</td><td class="est">formules</td><td>tables pédale / papillon (<code>pvs</code>, <code>tps</code>)</td></tr>
+<tr><td>Limite de cliquetis, couple, frottements</td><td class="est">modèle physique simplifié</td><td>pas dans le calculateur (propriété du moteur)</td></tr>
+</tbody></table></div>
+
+<h3>Méthode et pièges rencontrés</h3>
+<ul>
+<li><b>Bon XDF pour le bon logiciel</b> : un XDF MS42 sur un fichier MS43 affiche les noms de tables, mais toutes les valeurs sont fausses.</li>
+<li><b>Bonne taille de fichier</b> : un XDF « 64 Ko » attend le seul bloc de calibration. Sur un dump complet de 512 Ko, la calibration commence à 0x70000 : il faut extraire ce bloc (fichier <code>_Partial.bin</code>), sinon TunerPro lit du code (axes à 8160 partout, valeurs incohérentes).</li>
+<li><b>Contrôle visuel</b> : des axes qui montent régulièrement et des valeurs qui varient en douceur indiquent une lecture correcte.</li>
+<li><b>Lire les noms</b> : <code>c_</code> constante, <code>id_</code> courbe à une entrée, <code>ip_</code> cartographie à deux entrées ; après <code>__</code>, les axes (<code>n</code> régime, <code>maf</code> charge, <code>tco</code> température d'eau). <code>iga</code> allumage, <code>knk</code> cliquetis, <code>dec</code>/<code>inc</code> retirer/rendre.</li>
+<li>Le fichier étudié (<code>Logger_EWSSignatur_CHKSoff</code>) est déjà modifié. Pour les stratégies d'origine, un dump d'origine reste la référence.</li>
+</ul>
+</section>
 
 <div hidden id="pal"><i style="color:var(--ink)"></i><i style="color:var(--mut)"></i><i style="color:var(--line)"></i><i style="color:var(--acc)"></i><i style="color:var(--air)"></i><i style="color:var(--pn)"></i></div>
 
@@ -155,7 +215,60 @@ document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>
 }));
 
 // Cartographies (fonctions continues, lues comme des tables)
-const advMap=(r,rl)=>{const l=clamp(rl/100,0,1);return 6+26*Math.pow(1-l,0.8)*Math.min(1,r/3000)+10*Math.min(r,6000)/6000};
+// Cartographie réelle du 430056 : ip_iga_ron_98_pl_ivvt__n__maf (régime × mg d'air/cylindre → °vilebrequin)
+const IGN_N=[320,600,900,1000,1200,1500,1600,2000,2250,2500,3000,3500,3900,4100,4500,4800,5100,5500,6000,6500];
+const IGN_M=[50,75,100,125,175,250,300,325,350,375,400,450,500,550,600,700];
+const IGN=[
+[9.8,9.8,10.1,10.1,9.8,6.4,3.4,2.2,1.5,0.8,1.1,0.0,-1.5,-3.8,-6.0,-9.8],
+[9.8,9.8,10.1,10.1,9.8,6.4,4.5,3.8,3.8,3.8,4.1,3.4,1.9,0.0,-1.5,-4.9],
+[11.2,12.4,13.1,13.1,12.8,10.9,9.4,8.6,8.2,7.9,7.1,6.4,5.6,4.5,2.6,-0.4],
+[12.4,14.6,15.4,15.8,15.0,13.1,11.6,10.9,10.1,9.8,9.4,8.6,7.9,6.4,4.9,1.9],
+[14.6,16.9,18.0,18.4,18.0,16.1,14.6,14.2,14.2,14.2,14.2,13.5,12.0,9.8,7.9,4.1],
+[18.0,22.5,22.9,22.9,22.1,21.0,20.2,19.5,19.1,18.8,18.0,16.9,16.1,14.6,12.8,8.2],
+[18.8,23.2,24.4,24.0,23.2,21.8,21.0,20.6,20.6,20.6,20.2,19.1,17.2,16.1,14.2,9.8],
+[21.0,26.2,27.4,27.0,26.6,25.9,25.9,25.5,24.8,24.0,22.5,21.0,20.2,18.8,17.2,13.9],
+[21.8,27.4,28.5,28.9,28.1,27.4,27.0,26.2,25.5,25.1,24.4,22.9,21.8,20.2,18.8,15.8],
+[22.5,28.5,29.6,30.0,29.2,27.8,26.6,25.9,25.5,25.1,24.8,23.6,22.5,21.4,20.2,17.6],
+[24.8,30.4,31.5,31.9,31.5,29.2,27.8,27.0,26.6,26.2,25.5,24.4,23.6,22.1,20.6,18.4],
+[27.8,31.9,33.0,33.0,32.6,30.0,28.5,28.1,28.1,27.8,27.4,25.5,24.4,22.9,21.8,19.5],
+[30.0,33.0,33.8,33.8,32.6,31.1,29.6,28.9,28.5,28.1,27.4,25.9,24.8,23.2,22.1,19.9],
+[31.5,33.8,34.1,34.5,33.8,32.2,30.4,29.6,29.2,28.9,28.1,26.6,25.5,24.4,23.6,21.4],
+[33.0,34.5,34.9,34.9,34.1,32.6,31.1,30.0,28.9,28.1,27.4,26.2,24.8,24.0,23.2,21.0],
+[33.8,34.9,35.2,35.2,34.5,31.9,30.4,30.0,29.2,28.9,28.1,26.6,25.5,24.8,23.6,21.8],
+[33.8,34.9,35.2,35.6,34.5,32.6,31.1,30.4,29.2,28.5,28.1,26.6,25.9,25.1,24.0,21.8],
+[33.8,34.9,35.2,35.6,34.9,32.6,30.8,30.0,28.9,28.1,27.8,26.6,25.9,24.8,23.6,21.4],
+[33.8,34.9,35.2,35.2,34.9,33.4,31.9,31.1,30.0,29.6,28.9,27.8,26.6,25.5,24.8,22.5],
+[33.8,34.9,35.2,34.9,34.5,33.4,32.2,31.5,30.8,30.4,29.6,28.1,27.0,26.2,25.1,22.9]];
+// ip_iga_ron_91_pl_ivvt__n__maf (mêmes axes)
+const IGN91=[
+[9.8,9.8,10.1,10.5,9.0,4.9,0.4,-1.9,-4.1,-5.6,-6.4,-9.8,-11.6,-13.1,-14.6,-16.9],
+[9.8,9.8,10.1,9.8,8.6,4.5,-0.4,-3.0,-4.5,-6.0,-6.8,-9.4,-11.6,-13.1,-14.6,-16.1],
+[11.2,12.4,12.8,12.4,11.2,7.1,2.6,0.8,-1.9,-3.4,-4.5,-6.4,-8.2,-9.8,-10.9,-12.4],
+[12.4,13.9,14.2,13.9,12.8,9.0,4.5,2.6,0.0,-1.5,-3.0,-5.2,-7.1,-8.2,-9.8,-11.6],
+[14.6,16.9,17.6,17.6,15.8,10.9,6.8,4.9,3.4,1.5,0.0,-2.2,-4.1,-5.6,-6.8,-7.9],
+[18.0,21.0,21.0,20.6,19.1,14.6,9.8,8.2,6.0,4.1,2.6,0.4,-1.1,-1.9,-3.4,-5.2],
+[18.8,23.2,24.4,24.0,22.1,17.6,13.9,12.0,10.1,8.6,7.1,4.9,3.0,1.9,0.4,-1.9],
+[21.0,26.2,27.4,27.0,26.6,22.5,18.4,16.1,14.2,12.0,10.5,8.2,6.4,4.5,3.4,0.8],
+[21.8,27.4,28.5,28.9,28.1,24.4,20.2,18.0,16.1,14.6,13.5,11.2,9.4,7.9,6.0,3.4],
+[22.5,28.5,29.6,30.0,29.2,25.5,19.1,17.6,16.9,16.1,15.4,13.1,11.2,9.8,8.2,5.2],
+[24.8,30.4,31.5,31.9,31.1,25.1,21.4,19.9,18.8,17.2,15.8,13.9,12.4,10.9,9.4,6.4],
+[27.8,31.9,33.0,33.0,31.9,25.1,21.8,20.2,19.1,18.0,17.2,15.4,13.9,12.8,11.6,8.6],
+[30.0,33.0,33.8,33.8,33.4,25.5,23.2,22.9,22.1,21.4,19.9,18.4,16.5,14.6,13.1,10.1],
+[31.5,33.8,34.1,34.5,33.8,27.0,24.8,24.4,23.6,23.2,22.1,20.2,18.4,16.9,15.4,11.6],
+[33.0,34.5,34.9,34.9,34.1,27.0,25.1,24.4,23.6,22.9,22.5,20.6,19.5,18.0,16.5,13.1],
+[33.8,34.9,35.2,35.2,34.5,28.5,25.9,24.8,24.0,23.2,22.5,21.4,20.2,19.1,17.6,13.9],
+[33.8,34.9,35.2,35.6,34.5,31.1,28.1,27.0,25.9,25.1,24.4,22.9,21.4,19.9,18.4,15.4],
+[33.8,34.9,35.2,35.6,34.9,32.6,30.0,28.5,27.4,25.9,24.8,22.5,21.4,20.6,19.5,17.2],
+[33.8,34.9,35.2,35.2,34.9,33.4,31.5,30.0,28.5,27.0,25.9,24.0,22.1,21.0,19.9,18.0],
+[33.8,34.9,35.2,34.9,34.5,33.4,31.9,30.8,29.6,28.5,27.0,24.8,23.6,22.9,21.8,19.9]];
+const idx=(ax,v)=>{v=clamp(v,ax[0],ax[ax.length-1]);let i=0;while(i<ax.length-2&&v>ax[i+1])i++;return[i,(v-ax[i])/(ax[i+1]-ax[i])]};
+const lut=(T,r,mg)=>{const[i,a]=idx(IGN_N,r),[j,b]=idx(IGN_M,mg);return T[i][j]*(1-a)*(1-b)+T[i+1][j]*a*(1-b)+T[i][j+1]*(1-a)*b+T[i+1][j+1]*a*b};
+const advMap=(r,mg)=>lut(IGN,r,mg),adv91=(r,mg)=>lut(IGN91,r,mg);
+// id_iga_dec_knk_1__n : retrait d'avance par cliquetis selon le régime (réel 430056)
+const KD_N=[992,1504,2048,2752,3488,4512],KD_V=[3.4,3.0,3.0,3.0,3.0,3.0];
+const knkDec=r=>{const[i,a]=idx(KD_N,r);return KD_V[i]*(1-a)+KD_V[i+1]*a};
+let fac=1; // adaptation octane : 1 = carto 98, 0 = carto 91
+const advMix=(r,mg)=>fac*advMap(r,mg)+(1-fac)*adv91(r,mg);
 const vinMap=(r,rl)=>42*bell(r,2800,1700)*clamp(rl/100*1.4,0.2,1);
 const vexMap=(r,rl)=>28*bell(r,2500,1800)*clamp(1-Math.abs(rl/100-0.4)*2,0,1);
 
@@ -179,18 +292,18 @@ function model(S,vinA){
  const dead=0.75*Math.pow(14/S.ubat,1.6);
  const ti=mf/2.72+dead;
  const duty=ti/(120000/S.rpm)*100;
- const advB=advMap(S.rpm,rl);
+ const a98=advMap(S.rpm,mair),advB=advMix(S.rpm,mair);
  const l=clamp(rl/100,0,1);
  const cIat=-0.15*Math.max(0,S.iat-35)*ss(40,80,rl);
  const cClt=(S.clt<60?3*(60-S.clt)/60*(1-l):0)-(S.clt>105?0.3*(S.clt-105):0);
  const advT=advB+S.off+cIat+cClt;
- const KL=advB+3+(S.oct-95)*1.2-0.07*Math.max(0,S.iat-25)*l-0.12*Math.max(0,S.clt-95)*l+14*(1-ss(40,85,rl));
+ const KL=a98+3+(S.oct-95)*1.2-0.07*Math.max(0,S.iat-25)*l-0.12*Math.max(0,S.clt-95)*l+14*(1-ss(40,85,rl));
  return {thr,map,ve,mair,rl,maf,lam,wu,mf,dead,ti,duty,advB,cIat,cClt,advT,KL};
 }
 
 const SP=[0.4,-0.6,0.2,-1.0,0.6,0];
 let ret=[0,0,0,0,0,0],kc=[0,0,0,0,0,0],vinA=0,vexA=0,hist=[],T=0,lastK=-99,R=null;
-$('rz').addEventListener('click',()=>{kc=[0,0,0,0,0,0]});
+$('rz').addEventListener('click',()=>{kc=[0,0,0,0,0,0];fac=1});
 
 function read(){const S={};SL.forEach(([id,,,,,,u,d])=>{S[id]=+$(id).value;$('o_'+id).textContent=f(S[id],d)+' '+u});S.kr=$('kr').checked;S.van=$('van').checked;return S}
 
@@ -203,13 +316,14 @@ function step(dt){
  const n=S.rpm/120*dt,kn=[],adv=[];
  for(let i=0;i<6;i++){
   const a=m.advT-ret[i],p=1/(1+Math.exp(-(a-(m.KL+SP[i]))/0.6)),pk=1-Math.pow(1-p,n);
-  if(Math.random()<pk){kc[i]++;kn.push(i);lastK=T;if(S.kr)ret[i]=Math.min(12,ret[i]+3)}
+  if(Math.random()<pk){kc[i]++;kn.push(i);lastK=T;if(S.kr){ret[i]=Math.min(12,ret[i]+knkDec(S.rpm));fac=Math.max(0,fac-0.04)}}
   else if(S.kr)ret[i]=Math.max(0,ret[i]-1.2*dt);
   if(!S.kr)ret[i]=0;
   adv.push(m.advT-ret[i]);
  }
+ if(S.kr&&!kn.length)fac=Math.min(1,fac+0.02*dt);
  const am=adv.reduce((s,x)=>s+x,0)/6;
- const mbt=m.advB+5;
+ const mbt=advMap(S.rpm,m.mair)+5;
  const fa=Math.max(0.5,1-0.0022*(am-mbt)**2);
  const tq=Math.max(0,300*(m.rl/86)*fa*(1+0.3*(1-m.lam))-(15+0.004*S.rpm));
  T+=dt;
@@ -261,17 +375,18 @@ function drawV(P){
  x.fillStyle=P.air;x.fillText('échappement',L+6,(sep&&ye>=ya?ye+14:ye-6));
 }
 
-function heat(id,fn,max,unit,r,rl,P){
- const [x,w,h]=cv(id);const L=34,B=22,nx=36,ny=18,gw=w-8-L,gh=h-8-B;
+function heat(id,fn,lo,hi,unit,r,ld,P,A){
+ const [x,w,h]=cv(id);const L=40,B=22,nx=40,ny=20,gw=w-8-L,gh=h-8-B;
+ const X0=A.x0,X1=A.x1,Y0=A.y0,Y1=A.y1;
  for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){
-  const rr=500+6500*(i+0.5)/nx,ll=100*(1-(j+0.5)/ny),v=clamp(fn(rr,ll)/max,0,1);
+  const rr=X0+(X1-X0)*(i+0.5)/nx,ll=Y1-(Y1-Y0)*(j+0.5)/ny,v=clamp((fn(rr,ll)-lo)/(hi-lo),0,1);
   x.fillStyle=`hsl(${200-185*v} 75% ${38+18*v}%)`;
   x.fillRect(L+gw*i/nx,8+gh*j/ny,gw/nx+0.6,gh/ny+0.6);
  }
  x.font='12px Inter,sans-serif';x.fillStyle=P.mut;
- [1000,3000,5000,7000].forEach(v=>{const px=L+gw*(v-500)/6500;x.fillText(f(v),Math.min(px-12,w-36),h-6)});
- [0,50,100].forEach(v=>x.fillText(v+'%',2,8+gh*(1-v/100)+4));
- const cx=L+gw*clamp((r-500)/6500,0,1),cy=8+gh*(1-clamp(rl,0,100)/100);
+ [1000,3000,5000].forEach(v=>{const px=L+gw*(v-X0)/(X1-X0);x.fillText(f(v),px-14,h-6)});
+ A.yt.forEach(v=>x.fillText(v+A.yu,2,8+gh*(1-(v-Y0)/(Y1-Y0))+4));
+ const cx=L+gw*clamp((r-X0)/(X1-X0),0,1),cy=8+gh*(1-clamp((ld-Y0)/(Y1-Y0),0,1));
  x.lineWidth=3;x.strokeStyle='#fff';x.beginPath();x.arc(cx,cy,8,0,7);x.stroke();
  x.lineWidth=1.5;x.strokeStyle='#111';x.beginPath();x.arc(cx,cy,10,0,7);x.stroke();
  const t=f(fn(r,rl),1)+unit;x.font='700 13px Inter,sans-serif';const tw=x.measureText(t).width;
@@ -296,15 +411,16 @@ function render(){
   ['8. Masse de carburant à injecter',f(m.mf,2)+' mg'],
   ['9. Temps d\'injection ti, dont temps mort injecteur '+f(m.dead,2)+' ms',f(m.ti,2)+' ms'],
   ['10. Rapport cyclique injecteur',f(m.duty)+' %'],
-  ['11. Avance de base lue dans la cartographie',f(m.advB,1)+'°'],
+  ['10 bis. Adaptation octane (part de la carto 98, le reste en carto 91)',f(fac*100)+' %'],
+  ['11. Avance de base (mélange 98/91, régime × '+f(m.mair)+' mg)',f(m.advB,1)+'°'],
   ['12. Corrections : air '+f(m.cIat,1)+'°, eau '+f(m.cClt,1)+'°, réglage '+f(S.off,1)+'°',f(m.advT,1)+'°'],
   ['13. Retrait de cliquetis (moyenne des 6 cylindres)','−'+f(ret.reduce((s,v)=>s+v,0)/6,1)+'°'],
   ['14. VANOS admission / échappement (consigne)',f(R.vinT,1)+'° / '+f(R.vexT,1)+'°']
  ];
  $('ch').innerHTML=C.map(c=>`<div>${c[0]}</div><div>${c[1]}</div>`).join('');
  drawTrace(P);drawV(P);
- heat('ma',advMap,45,'°',S.rpm,m.rl,P);
- heat('mv',vinMap,42,'°',S.rpm,m.rl,P);
+ heat('ma',advMix,-17,36,'°',S.rpm,m.mair,P,{x0:320,x1:6500,y0:50,y1:700,yt:[100,400,700],yu:''});
+ heat('mv',vinMap,0,42,'°',S.rpm,m.rl,P,{x0:500,x1:7000,y0:0,y1:100,yt:[0,50,100],yu:'%'});
 }
 
 let last=performance.now(),acc=0;
